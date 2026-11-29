@@ -1,0 +1,22 @@
+# Verificação do FINANCEIRO.GESTÃO: build (lista de cache + SHA-256 + manifest + SW +
+# versão/migrações + CSP) e testes unitários. Só Node, sem dependências. Roda em todo PR e em todo push na main.
+# Os testes de navegador (Playwright) rodam localmente antes do PR: npm test (veja README.md).
+name: Verificar FINANCEIRO.GESTÃO
+on:
+  pull_request:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  verificar:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+      - name: Build (somente verificação — não altera arquivos)
+        run: node tools/construir.mjs --verificar
+      - name: Testes unitários
+        run: node --test "tests/unit/*.test.js"

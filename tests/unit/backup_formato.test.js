@@ -17,7 +17,7 @@ test("backup válido: cabeçalho completo e ida-e-volta idêntica", async () => 
   assert.deepEqual(obj.contagem, { categorias: 3, receitas: 1, despesas: 2, orcamentos: 1, metas: 1, movimentosMeta: 2, historico: 1, configuracoes: 5 });
   const r = await validarTextoBackup(serializar(obj), CTX);
   assert.equal(r.ok, true, r.erros.join("\n")); assert.deepEqual(r.erros, []);
-  assert.deepEqual(r.dados, dadosValidos(), "os dados que serão gravados são exatamente os do arquivo");
+  assert.deepEqual(r.dados, { ...dadosValidos(), temporadas: [], eventosProgressao: [] }, "os dados que serão gravados são exatamente os do arquivo (backup 1.0.0: a Jornada começa vazia)");
   assert.equal(r.resumo.versaoApp, "1.0.0"); assert.equal(r.resumo.contagem.despesas, 2);
 });
 
@@ -101,13 +101,66 @@ test("tabela faltando ou desconhecida", async () => {
 test("migração de backup: um backup do schema 1 passa pelas migrações seguintes sem alterar o objeto original", async () => {
   const sinteticas = [
     ...MIGRACOES,
-    { versao: 2, backup: (d) => ({ ...d, despesas: d.despesas.map((x) => ({ ...x, observacao: x.observacao || "(migrado)" })) }) },
+    { versao: 3, backup: (d) => ({ ...d, despesas: d.despesas.map((x) => ({ ...x, observacao: x.observacao || "(migrado)" })) }) },
   ];
   const original = dadosValidos();
-  const migrado = migrarDadosBackup(original, 1, 2, sinteticas);
+  const migrado = migrarDadosBackup(original, 1, 3, sinteticas);
   assert.equal(migrado.despesas[0].observacao, "(migrado)");
+  assert.deepEqual(migrado.temporadas, [], "a migração 2 real também passou");
   assert.equal(original.despesas[0].observacao, "", "o original não muda");
-  assert.deepEqual(migrarDadosBackup(original, 2, 2, sinteticas), original, "nada a migrar");
-  const r = await validarBackup(await montarBackup(original, META), { schemaAtual: 2, migracoes: sinteticas });
+  assert.deepEqual(migrarDadosBackup(original, 3, 3, sinteticas), original, "nada a migrar");
+  const r = await validarBackup(await montarBackup(original, META), { schemaAtual: 3, migracoes: sinteticas });
   assert.equal(r.ok, true, r.erros.join(" | ")); assert.equal(r.dados.despesas[0].observacao, "(migrado)");
+});
+
+// ---------- Jornada (schema 2) ----------
+const META2 = { versaoApp: "1.1.0", schema: 2, banco: 2, criadoEm: "2026-11-29T12:00:00.000Z" };
+function dadosJornada() {
+  const d = dadosValidos();
+  d.temporadas = [{ ano: 2026, dataInicio: "2026-01-01", dataFim: "2026-12-31", status: "ativa", criadoEm: "2026-03-01T12:00:00.000Z", encerradaEm: null, final: null }];
+  const reg = (id, chave, extra) => ({ id, chave, temporada: 2026, tipo: "conquista", evento: "RECEITA_REGISTRADA", origem: "lancamentos", itemId: "primeiro_passo", nivel: null, ref: null, pontos: 25, titulo: "Primeiro Passo", descricao: "", dados: null, quando: "2026-03-01T12:00:00.000Z", ...extra });
+  d.eventosProgressao = [
+    reg(1, "temporada_iniciada@2026", { tipo: "temporada", evento: "TEMPORADA_INICIADA", origem: "temporada", itemId: null, pontos: 0, titulo: "Temporada 2026 iniciada" }),
+    reg(2, "primeiro_passo@2026"),
+    reg(3, "fechamento@2026-03", { tipo: "fechamento", evento: "MES_FECHADO", origem: "fechamento_mensal", itemId: null, ref: "2026-03", pontos: 0, titulo: "Março/2026 fechado", dados: { ref: "2026-03", acompanhado: true } }),
+  ];
+  return d;
+}
+
+test("backup do schema 2 traz a Jornada (temporadas e diário) e volta idêntico", async () => {
+  const obj = await montarBackup(dadosJornada(), META2);
+  assert.equal(obj.contagem.temporadas, 1); assert.equal(obj.contagem.eventosProgressao, 3);
+  const r = await validarTextoBackup(serializar(obj), CTX);
+  assert.equal(r.ok, true, r.erros.join("\n"));
+  assert.deepEqual(r.dados, dadosJornada());
+});
+
+test("backup do schema 1 com tabela da Jornada é recusado (tabela que não existia naquela versão)", async () => {
+  const obj = await montarBackup(dadosValidos(), META);
+  obj.dados.temporadas = []; await reassinar(obj);
+  assert.match((await validarBackup(obj, CTX)).erros[0], /tabela desconhecida/);
+});
+
+test("registros da Jornada são validados: pontos duplicados, temporada inexistente, valores e campos (com checksum refeito)", async () => {
+  const quebrar = [
+    ["mesma concessão duas vezes", (d) => { d.eventosProgressao.push({ ...d.eventosProgressao[1], id: 9 }); }, /chave repetida/],
+    ["concessão de temporada que não existe", (d) => { d.eventosProgressao[1].temporada = 2025; }, /temporada 2025 não existe/],
+    ["duas temporadas ativas", (d) => { d.temporadas.push({ ...d.temporadas[0], ano: 2027, dataInicio: "2027-01-01", dataFim: "2027-12-31" }); }, /mais de uma temporada ativa/],
+    ["temporada repetida", (d) => { d.temporadas.push({ ...d.temporadas[0], status: "concluida" }); }, /ano repetido/],
+    ["pontos negativos", (d) => { d.eventosProgressao[1].pontos = -50; }, /pontos/],
+    ["pontos fracionados", (d) => { d.eventosProgressao[1].pontos = 2.5; }, /pontos/],
+    ["evento desconhecido", (d) => { d.eventosProgressao[1].evento = "GASTOU_MUITO"; }, /evento: valor fora da lista/],
+    ["campo desconhecido no diário", (d) => { d.eventosProgressao[1].bonus = 1000; }, /campo desconhecido/],
+    ["temporada fora de 1º/jan–31/dez", (d) => { d.temporadas[0].dataFim = "2026-06-30"; }, /dataFim/],
+    ["temporada concluída sem resultado", (d) => { d.temporadas[0].status = "concluida"; d.temporadas[0].encerradaEm = "2027-01-06T12:00:00.000Z"; }, /final/],
+    ["título com controle", (d) => { d.eventosProgressao[1].titulo = "x\u0000"; }, /não permitidos/],
+    ["título exibido inexistente", (d) => { d.configuracoes.push({ chave: "jornadaTitulo", valor: "imperador" }); }, /jornadaTitulo/],
+  ];
+  for (const [nome, fn, re] of quebrar) {
+    const obj = await montarBackup(dadosJornada(), META2);
+    fn(obj.dados); await reassinar(obj); obj.contagem = undefined;
+    const r = await validarBackup(obj, CTX);
+    assert.equal(r.ok, false, `${nome}: deveria ser recusado`);
+    assert.ok(r.erros.some((e) => re.test(e)), `${nome}: ${r.erros.join(" | ")}`);
+  }
 });

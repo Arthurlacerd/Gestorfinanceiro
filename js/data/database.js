@@ -12,7 +12,7 @@ import { REGRAS_CONFIG } from "../nucleo/validacao.js";
 import { montarBackup, serializar, bytesUtf8, TABELAS_BACKUP } from "../nucleo/backup_formato.js";
 
 export const NOME_BANCO = "financeiro_gestao"; // nome próprio: o Salão.gestão, na mesma origem, usa "salao_gestao"
-export const LOJAS_DADOS = ["categorias", "receitas", "despesas", "orcamentos", "metas", "movimentosMeta", "historico", "configuracoes"];
+export const LOJAS_DADOS = ["categorias", "receitas", "despesas", "orcamentos", "metas", "movimentosMeta", "historico", "configuracoes", "temporadas", "eventosProgressao"];
 export const LOJAS = [...LOJAS_DADOS, "copias"];
 export const INFO = globalThis.FINANCEIRO_VERSAO || { sistema: "FINANCEIRO.GESTÃO", versao: "0.0.0", data: "", banco: 1, schema: 1, alteracoes: [], arquivos: [] };
 export const VERSAO_BANCO = versaoNativa();
@@ -21,6 +21,12 @@ export { agoraISO };
 
 let conexao = null;
 let aoMudar = null;
+const ouvintesGravacao = new Set();
+/**
+ * Avisa `fn(lojas)` depois de cada gravação CONFIRMADA (transação concluída). A Jornada usa isto para reavaliar a
+ * progressão sem que receitas, despesas, orçamentos e metas precisem conhecê-la. Devolve a função que cancela.
+ */
+export function aoGravar(fn) { ouvintesGravacao.add(fn); return () => ouvintesGravacao.delete(fn); }
 /** Chamado quando outra aba abre uma versão mais nova do banco (esta conexão é fechada para não bloqueá-la). */
 export function aoMudarVersao(fn) { aoMudar = fn; }
 
@@ -111,6 +117,7 @@ export async function transacaoEm(db, lojas, modo, fn) {
   let saida;
   try { saida = await fn(t); } catch (e) { try { tx.abort(); } catch (_) { /* já encerrada */ } await fim.catch(() => {}); throw e; }
   await fim;
+  if (modo === "readwrite") for (const ouvinte of ouvintesGravacao) { try { ouvinte(lojas); } catch (_) { /* um ouvinte nunca desfaz uma gravação já feita */ } }
   return saida;
 }
 export const transacao = async (lojas, modo, fn) => transacaoEm(await abrir(), lojas, modo, fn);

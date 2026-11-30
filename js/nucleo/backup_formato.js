@@ -4,7 +4,8 @@
 //   { formato: "financeiro.gestao/backup", versaoFormato: 1, aplicativo, versaoApp, schema, banco, criadoEm,
 //     unidadeValores: "centavos", contagem: {tabela: n}, integridade: { algoritmo: "SHA-256", checksum },
 //     dados: { categorias: [...], receitas: [...], despesas: [...], orcamentos: [...], metas: [...],
-//              movimentosMeta: [...], historico: [...], configuracoes: [...] } }
+//              movimentosMeta: [...], historico: [...], configuracoes: [...],
+//              temporadas: [...], eventosProgressao: [...] } }      ← as duas últimas a partir do schema 2 (1.1.0)
 // O checksum é o SHA-256 do JSON CANÔNICO de "dados" (chaves em ordem alfabética, sem espaços): a ordem das chaves
 // no arquivo não importa, mas qualquer alteração de conteúdo é detectada.
 import { VALIDADORES, validarRelacoes } from "./validacao.js";
@@ -13,7 +14,16 @@ export const FORMATO = "financeiro.gestao/backup";
 export const VERSAO_FORMATO = 1;
 export const EXTENSAO = ".financeirobackup";
 export const LIMITE_BYTES = 50 * 1024 * 1024; // 50 MB
-export const TABELAS_BACKUP = ["categorias", "receitas", "despesas", "orcamentos", "metas", "movimentosMeta", "historico", "configuracoes"];
+/** Tabelas de cada versão dos dados (schema). Um backup traz exatamente as tabelas do schema em que foi gerado. */
+export const TABELAS_POR_SCHEMA = [
+  { desde: 1, tabelas: ["categorias", "receitas", "despesas", "orcamentos", "metas", "movimentosMeta", "historico", "configuracoes"] },
+  { desde: 2, tabelas: ["categorias", "receitas", "despesas", "orcamentos", "metas", "movimentosMeta", "historico", "configuracoes", "temporadas", "eventosProgressao"] },
+];
+export const tabelasDoSchema = (schema) => TABELAS_POR_SCHEMA.filter((x) => x.desde <= schema).pop().tabelas;
+/** Todas as tabelas conhecidas (as do schema mais novo). */
+export const TABELAS_BACKUP = TABELAS_POR_SCHEMA[TABELAS_POR_SCHEMA.length - 1].tabelas;
+/** Campo que identifica cada registro (para conferir repetidos). As chaves das configurações são conferidas em validarRelacoes. */
+const CHAVE_DA_TABELA = { temporadas: "ano" };
 const MAX_ERROS = 40;
 
 /** JSON canônico: objetos com chaves ordenadas, arrays na ordem original. */
@@ -39,7 +49,7 @@ export const bytesUtf8 = (texto) => new TextEncoder().encode(texto).length;
 /** Monta o objeto de backup a partir dos dados (uma lista por tabela). */
 export async function montarBackup(dados, { versaoApp, schema, banco, criadoEm = new Date().toISOString(), aplicativo = "FINANCEIRO.GESTÃO" }) {
   const d = {};
-  for (const t of TABELAS_BACKUP) {
+  for (const t of tabelasDoSchema(schema)) {
     if (!Array.isArray(dados[t])) throw new Error(`Backup: tabela ${t} ausente`);
     d[t] = dados[t];
   }
@@ -52,7 +62,7 @@ export async function montarBackup(dados, { versaoApp, schema, banco, criadoEm =
     banco,
     criadoEm,
     unidadeValores: "centavos",
-    contagem: Object.fromEntries(TABELAS_BACKUP.map((t) => [t, d[t].length])),
+    contagem: Object.fromEntries(Object.keys(d).map((t) => [t, d[t].length])),
     integridade: { algoritmo: "SHA-256", checksum: await sha256Hex(canonico(d)) },
     dados: d,
   };
@@ -88,27 +98,29 @@ export async function validarBackup(obj, { schemaAtual, migracoes = [] }) {
   if (obj.unidadeValores !== "centavos") return falha("Cabeçalho do backup inválido (unidade dos valores).");
   if (!obj.integridade || obj.integridade.algoritmo !== "SHA-256" || !/^[0-9a-f]{64}$/.test(String(obj.integridade.checksum))) return falha("O backup não tem checksum de integridade válido.");
   if (!obj.dados || typeof obj.dados !== "object" || Array.isArray(obj.dados)) return falha("O backup não contém dados.");
-  for (const t of Object.keys(obj.dados)) if (!TABELAS_BACKUP.includes(t)) return falha(`O backup contém uma tabela desconhecida (${t.slice(0, 40)}).`);
-  for (const t of TABELAS_BACKUP) if (!Array.isArray(obj.dados[t])) return falha(`O backup está incompleto: falta a tabela ${t}.`);
+  const doArquivo = tabelasDoSchema(obj.schema);
+  for (const t of Object.keys(obj.dados)) if (!doArquivo.includes(t)) return falha(`O backup contém uma tabela desconhecida (${t.slice(0, 40)}).`);
+  for (const t of doArquivo) if (!Array.isArray(obj.dados[t])) return falha(`O backup está incompleto: falta a tabela ${t}.`);
   if ((await sha256Hex(canonico(obj.dados))) !== obj.integridade.checksum) {
     return falha("O arquivo foi alterado ou está corrompido: o checksum não confere. Nada foi restaurado.");
   }
-  const contagem = Object.fromEntries(TABELAS_BACKUP.map((t) => [t, obj.dados[t].length]));
+  const contagem = Object.fromEntries(doArquivo.map((t) => [t, obj.dados[t].length]));
   if (obj.contagem && typeof obj.contagem === "object") {
-    for (const t of TABELAS_BACKUP) if (obj.contagem[t] !== contagem[t]) avisos.push(`Contagem do cabeçalho diferente dos dados em ${t}.`);
+    for (const t of doArquivo) if (obj.contagem[t] !== contagem[t]) avisos.push(`Contagem do cabeçalho diferente dos dados em ${t}.`);
   }
   // Dados antigos são levados ao schema atual pelas MESMAS migrações do banco (cada uma pode transformar um backup).
   let dados;
   try { dados = migrarDadosBackup(obj.dados, obj.schema, schemaAtual, migracoes); } catch (e) { return falha(`Não foi possível converter os dados deste backup: ${e.message}`); }
-  for (const t of TABELAS_BACKUP) {
-    const ids = new Set();
+  for (const t of tabelasDoSchema(schemaAtual)) {
+    if (!Array.isArray(dados[t])) { erros.push(`A conversão do backup não gerou a tabela ${t}.`); continue; }
+    const ids = new Set(), campo = CHAVE_DA_TABELA[t] || "id";
     dados[t].forEach((r, i) => {
       if (erros.length >= MAX_ERROS) return;
       const ref = `${t}[${i}]` + (r && Number.isSafeInteger(r.id) ? ` (id ${r.id})` : "");
       for (const prob of VALIDADORES[t](r)) if (erros.length < MAX_ERROS) erros.push(`${ref}: ${prob}`);
-      if (t !== "configuracoes" && r && Number.isSafeInteger(r.id)) {
-        if (ids.has(r.id)) erros.push(`${ref}: id repetido`);
-        ids.add(r.id);
+      if (t !== "configuracoes" && r && (Number.isSafeInteger(r[campo]))) {
+        if (ids.has(r[campo])) erros.push(`${ref}: ${campo} repetido`);
+        ids.add(r[campo]);
       }
     });
   }

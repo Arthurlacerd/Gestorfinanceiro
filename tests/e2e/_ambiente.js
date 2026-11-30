@@ -22,7 +22,13 @@ let pw = null; try { pw = createRequire(import.meta.url)("playwright"); } catch 
 export const semNavegador = pw ? false : "Playwright não disponível (veja o README › Testes)";
 export const salaoDisponivel = existsSync(path.join(RAIZ_REPO, "sw.js")) && existsSync(path.join(RAIZ_REPO, "js/versao.js")) && readFileSync(path.join(RAIZ_REPO, "js/versao.js"), "utf8").includes("SALAO_VERSAO");
 
-export const VERSAO = JSON.parse(readFileSync(path.join(RAIZ_APP, "js/versao.js"), "utf8").match(/FINANCEIRO_VERSAO\s*=\s*(\{[\s\S]*\})\s*;?\s*$/)[1]).versao;
+const INFO_VERSAO = JSON.parse(readFileSync(path.join(RAIZ_APP, "js/versao.js"), "utf8").match(/FINANCEIRO_VERSAO\s*=\s*(\{[\s\S]*\})\s*;?\s*$/)[1]);
+export const VERSAO = INFO_VERSAO.versao;
+/** Versão de teste "seguinte" (PATCH + 1), para simular a publicação de uma atualização. */
+export const PROXIMA_VERSAO = VERSAO.replace(/\d+$/, (n) => String(Number(n) + 1));
+export const BANCO = INFO_VERSAO.banco;
+export const SCHEMA = INFO_VERSAO.schema;
+export const escRe = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
 const temporaria = (prefixo) => mkdtempSync(path.join(tmpdir(), prefixo));
 /** Cópia dos arquivos do app da árvore de trabalho (a versão em teste). */
@@ -123,8 +129,29 @@ export async function impressao(page) {
   });
 }
 
-/** Dados realistas (inventados) gravados pelas funções do próprio app. `hoje` = "AAAA-MM-DD". */
+/**
+ * Espera a Jornada terminar de avaliar (as gravações disparam uma avaliação agrupada) e fecha as janelas de
+ * celebração que abrirem — como um usuário faria ao tocar em "Continuar".
+ */
+export async function jornadaEstavel(page, { fechar = true } = {}) {
+  await page.waitForTimeout(450); // o gatilho agrupa gravações por 350 ms
+  await page.evaluate(async () => { await (await import("./js/data/jornada.js")).avaliar(); });
+  if (!fechar) return 0;
+  let fechadas = 0;
+  for (let vazias = 0; vazias < 3;) {
+    await page.waitForTimeout(250);
+    if (await page.$("dialog.modal-celebracao[open]")) { await page.click("dialog.modal-celebracao[open] [data-acao=continuar]"); fechadas++; vazias = 0; } else vazias++;
+  }
+  return fechadas;
+}
+
+/** Dados realistas (inventados) gravados pelas funções do próprio app; depois espera a Jornada (fecha celebrações). */
 export async function semearDemo(page) {
+  const r = await semearDemoBruto(page);
+  await jornadaEstavel(page);
+  return r;
+}
+export async function semearDemoBruto(page) {
   return page.evaluate(async () => {
     const Cat = await import("./js/data/categorias.js"), Rec = await import("./js/data/receitas.js"), Desp = await import("./js/data/despesas.js");
     const Orc = await import("./js/data/orcamentos.js"), Met = await import("./js/data/metas.js"), D = await import("./js/nucleo/datas.js");

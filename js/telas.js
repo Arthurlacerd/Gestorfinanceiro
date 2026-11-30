@@ -10,6 +10,7 @@ import * as Config from "./ui/configuracoes.js";
 import * as Categorias from "./ui/categorias.js";
 import * as Backup from "./ui/backup.js";
 import * as Diagnostico from "./ui/diagnostico.js";
+import * as Jornada from "./ui/jornada.js";
 
 export function registrarTelas(registrar) {
   registrar("inicio", Inicio.render);
@@ -18,6 +19,7 @@ export function registrarTelas(registrar) {
   registrar("orcamento", Orcamento.render);
   registrar("metas", Metas.render);
   registrar("relatorios", Relatorios.render);
+  registrar("jornada", Jornada.render);
   registrar("historico", Historico.render);
   registrar("configuracoes", Config.render);
   registrar("configuracoes/categorias", Categorias.render);

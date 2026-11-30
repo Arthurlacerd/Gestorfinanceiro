@@ -7,6 +7,8 @@ import { painel } from "../data/consultas.js";
 import { situacao as situacaoBackup } from "../data/backup.js";
 import { rotuloMes, mesmoMes, nomeMes, dataBR } from "../nucleo/datas.js";
 import { abrirFormulario } from "./lancamentos.js";
+import { cartaoInicio as cartaoJornada } from "./jornada.js";
+import { avaliar as avaliarJornada } from "../data/jornada.js";
 
 function lembreteBackup(sb, cfg) {
   if (!sb.temDados || !cfg.lembreteBackupDias) return null;
@@ -79,7 +81,8 @@ function cartaoMetas(p) {
 }
 
 export async function render(ctx) {
-  const [p, sb] = await Promise.all([painel(ctx.mes, ctx.cfg, ctx.hoje), situacaoBackup()]);
+  const [p, sb, jornada] = await Promise.all([painel(ctx.mes, ctx.cfg, ctx.hoje), situacaoBackup(),
+    avaliarJornada().catch((e) => { console.warn("Jornada indisponível no Início", e); return null; })]); // a Jornada nunca impede o Início
   const nova = (natureza) => async () => { const r = await abrirFormulario(natureza, ctx, null); if (r) ctx.recarregar(); };
   const primeiroUso = !p.temLancamentos && !p.resumo.totais.planejado;
   return h("div", { class: "tela tela-inicio" },
@@ -92,6 +95,7 @@ export async function render(ctx) {
       botao({ rotulo: "Despesa", icone: "mais", acao: "nova-despesa", aoClicar: nova("despesa"), classe: "botao-despesa" }),
       botao({ rotulo: "Receita", icone: "mais", acao: "nova-receita", estilo: "secundario", aoClicar: nova("receita") })),
     resumoMes(p),
+    jornada && jornada.estado ? cartaoJornada(jornada.estado) : null,
     cartaoOrcamento(p, ctx),
     cartaoCategorias(p),
     cartaoMetas(p));

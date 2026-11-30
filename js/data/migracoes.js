@@ -11,7 +11,7 @@
 // Regras: nunca apagar loja, índice ou banco; nunca reescrever uma migração já publicada; toda mudança de
 // estrutura é uma migração NOVA com número seguinte; o build (tools/construir.mjs) confere banco/schema em versao.js.
 // Este arquivo não usa nada do navegador no carregamento: o build e os testes o importam no Node.
-import { CATEGORIAS_PADRAO, CONFIG_PADRAO } from "./padroes.js";
+import { CATEGORIAS_PADRAO, CONFIG_V1, CONFIG_JORNADA } from "./padroes.js";
 
 export const MIGRACOES = [
   {
@@ -48,12 +48,32 @@ export const MIGRACOES = [
           criadas++;
         }
       }
-      for (const [chave, valor] of Object.entries(CONFIG_PADRAO)) {
+      for (const [chave, valor] of Object.entries(CONFIG_V1)) {
         if (!(await t.configuracoes.obter(chave))) await t.configuracoes.salvar({ chave, valor });
       }
       return `${criadas} categorias padrão e configurações iniciais`;
     },
     backup: (dados) => dados, // backups começam no schema 1: nada a converter
+  },
+  {
+    versao: 2,
+    descricao: "Jornada Financeira: temporadas e diário de progressão (pontos, conquistas, patentes); preferências da Jornada. Nenhum dado financeiro é alterado",
+    estrutura(db) { // só ACRESCENTA lojas: as existentes ficam como estão
+      db.createObjectStore("temporadas", { keyPath: "ano" }).createIndex("status", "status");
+      const ev = db.createObjectStore("eventosProgressao", { keyPath: "id", autoIncrement: true });
+      ev.createIndex("chave", "chave", { unique: true }); // a mesma concessão nunca é gravada duas vezes
+      ev.createIndex("temporada", "temporada");
+      ev.createIndex("quando", "quando");
+    },
+    async dados(t) { // idempotente: só grava as preferências que ainda não existem
+      let novas = 0;
+      for (const [chave, valor] of Object.entries(CONFIG_JORNADA)) {
+        if (!(await t.configuracoes.obter(chave))) { await t.configuracoes.salvar({ chave, valor }); novas++; }
+      }
+      return `Jornada Financeira instalada (${novas} preferências novas; dados financeiros intactos)`;
+    },
+    // backup do schema 1: os dados financeiros passam como estão; a Jornada começa vazia (e é recalculada a partir deles)
+    backup: (dados) => ({ ...dados, temporadas: [], eventosProgressao: [] }),
   },
 ];
 

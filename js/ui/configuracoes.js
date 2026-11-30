@@ -1,5 +1,5 @@
-// Configurações: preferências (moeda, mês financeiro, alerta, saldo inicial, lembrete de backup) e acesso a
-// categorias, backup e restauração, diagnóstico e informações do aplicativo.
+// Configurações: preferências (moeda, mês financeiro, alerta, saldo inicial, lembrete de backup), preferências da
+// Jornada e acesso a categorias, backup e restauração, diagnóstico e informações do aplicativo.
 import { h } from "./dom.js";
 import { icone } from "./icones.js";
 import { cabecalho, cartao, botao, toast, confirmar, campo, seletor, entradaValor, aviso, mensagemDeErro } from "./componentes.js";
@@ -8,6 +8,36 @@ import { MOEDAS, ErroValidacao } from "../nucleo/validacao.js";
 import { paraCentavos, paraTexto } from "../nucleo/dinheiro.js";
 import { INFO, VERSAO_SCHEMA, VERSAO_BANCO } from "../data/database.js";
 import { dataBR } from "../nucleo/datas.js";
+import { definirPreferencia } from "../data/jornada.js";
+import { aplicarPreferencias } from "./celebracao.js";
+import { tocar } from "./som.js";
+
+const OPCOES_JORNADA = [
+  { chave: "jornadaAnimacoes", rotulo: "Animações", texto: "Movimentos suaves na Jornada (o “reduzir movimento” do sistema é sempre respeitado).", estados: ["Animações desligadas.", "Animações ligadas."] },
+  { chave: "jornadaEfeitos", rotulo: "Efeitos de conquista", texto: "Janela de celebração ao desbloquear conquistas, patentes e temporadas.", estados: ["Efeitos de conquista desligados.", "Efeitos de conquista ligados."] },
+  { chave: "jornadaNotificacoes", rotulo: "Notificações", texto: "Avisos discretos no canto da tela quando você ganha PF.", estados: ["Notificações desligadas.", "Notificações ligadas."] },
+  { chave: "jornadaSons", rotulo: "Sons", texto: "Um toque curto nas celebrações. Desligado por padrão.", estados: ["Sons desligados.", "Sons ligados."] },
+];
+
+function cartaoJornada(ctx) {
+  return cartao({ titulo: "Jornada Financeira", subtitulo: "Pontos, conquistas e patentes por hábitos financeiros saudáveis.", classe: "cartao-config-jornada",
+    acao: h("a", { href: "#/jornada", class: "botao botao-fantasma botao-pequeno", dataset: { acao: "abrir-jornada" } }, icone("trofeu", { tamanho: 16 }), h("span", null, "Abrir")) },
+    h("ul", { class: "lista-opcoes" }, OPCOES_JORNADA.map((o) => {
+      const caixa = h("input", { type: "checkbox", name: o.chave, checked: ctx.cfg[o.chave] === true, role: "switch", "aria-describedby": `ajuda-${o.chave}` });
+      caixa.addEventListener("change", async () => {
+        caixa.disabled = true;
+        try {
+          await definirPreferencia(o.chave, caixa.checked);
+          ctx.cfg[o.chave] = caixa.checked;
+          aplicarPreferencias(ctx.cfg);
+          if (o.chave === "jornadaSons" && caixa.checked) tocar("aviso");
+          toast(o.estados[caixa.checked ? 1 : 0], "sucesso");
+        } catch (e) { caixa.checked = !caixa.checked; toast(mensagemDeErro(e), "erro"); } finally { caixa.disabled = false; }
+      });
+      return h("li", { class: "opcao", dataset: { opcao: o.chave } },
+        h("label", { class: "opcao-rotulo" }, caixa, h("span", { class: "opcao-textos" }, h("strong", null, o.rotulo), h("small", { id: `ajuda-${o.chave}`, class: "texto-suave" }, o.texto))));
+    })));
+}
 
 const MENU = [
   { href: "#/configuracoes/categorias", icone: "categorias", titulo: "Categorias", texto: "Criar, renomear, desativar categorias de receita e despesa" },
@@ -62,6 +92,7 @@ export async function render(ctx) {
   return h("div", { class: "tela tela-configuracoes" },
     cabecalho({ titulo: "Configurações" }),
     cartao({ titulo: "Preferências" }, form),
+    cartaoJornada(ctx),
     h("nav", { class: "menu-config", "aria-label": "Mais configurações" }, MENU.map((m) => h("a", { href: m.href, class: "menu-config-item", dataset: { acao: "menu-" + m.href.split("/").pop() } },
       h("span", { class: "menu-config-icone" }, icone(m.icone, { tamanho: 22 })),
       h("span", { class: "menu-config-textos" }, h("strong", null, m.titulo), h("small", null, m.texto)),

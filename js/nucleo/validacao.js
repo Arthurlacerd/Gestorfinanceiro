@@ -5,6 +5,8 @@ import { ehCentavos } from "./dinheiro.js";
 import { dataValida, instanteValido, ehDiaInicio, mesValido } from "./datas.js";
 import { ehPercentualAlerta } from "./orcamento.js";
 import { CATEGORIAS_META, STATUS_META, TIPOS_MOVIMENTO } from "./metas.js";
+import { ehTitulo } from "../progressao/titulos.js";
+import { EVENTOS, ORIGENS, TIPOS_REGISTRO } from "../progressao/eventos.js";
 
 export const LIMITES = { descricao: 80, observacao: 500, nomeCategoria: 40, nomeMeta: 60, icone: 16, resumo: 300 };
 export const TIPOS_CATEGORIA = { receita: "Receita", despesa: "Despesa" };
@@ -19,6 +21,11 @@ export const REGRAS_CONFIG = {
   percentualAlerta: (v) => ehPercentualAlerta(v),
   saldoInicial: (v) => ehCentavos(v, { negativo: true }),
   lembreteBackupDias: (v) => Number.isInteger(v) && v >= 0 && v <= 365,
+  jornadaAnimacoes: (v) => v === true || v === false,
+  jornadaEfeitos: (v) => v === true || v === false,
+  jornadaNotificacoes: (v) => v === true || v === false,
+  jornadaSons: (v) => v === true || v === false,
+  jornadaTitulo: (v) => v === null || ehTitulo(v),
 };
 
 const CONTROLE = /[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/; // eslint-disable-line no-control-regex
@@ -73,6 +80,8 @@ export const CAMPOS = {
   metas: ["id", "nome", "valorObjetivo", "valorAtual", "dataInicio", "dataObjetivo", "categoria", "status", "observacao", "criadoEm", "atualizadoEm"],
   movimentosMeta: ["id", "metaId", "tipo", "valor", "data", "observacao", "criadoEm"],
   historico: ["id", "quando", "entidade", "entidadeId", "acao", "resumo", "antes", "depois"],
+  temporadas: ["ano", "dataInicio", "dataFim", "status", "criadoEm", "encerradaEm", "final"],
+  eventosProgressao: ["id", "chave", "temporada", "tipo", "evento", "origem", "itemId", "nivel", "ref", "pontos", "titulo", "descricao", "dados", "quando"],
 };
 
 export function validarCategoria(c) {
@@ -174,6 +183,45 @@ export function validarConfig(c) {
   return e;
 }
 
+/** Temporada da Jornada (chave: ano). */
+export function validarTemporada(t) {
+  const e = [];
+  if (!t || typeof t !== "object" || Array.isArray(t)) return ["registro inválido"];
+  camposExtras(e, t, CAMPOS.temporadas);
+  if (!Number.isInteger(t.ano) || t.ano < 1970 || t.ano > 2099) e.push("ano: inválido");
+  else {
+    if (t.dataInicio !== `${t.ano}-01-01`) e.push("dataInicio: precisa ser 1º de janeiro do ano");
+    if (t.dataFim !== `${t.ano}-12-31`) e.push("dataFim: precisa ser 31 de dezembro do ano");
+  }
+  if (t.status !== "ativa" && t.status !== "concluida") e.push("status: valor fora da lista");
+  if (!instanteValido(t.criadoEm)) e.push("criadoEm: data/hora inválida");
+  if (t.status === "concluida") {
+    if (!instanteValido(t.encerradaEm)) e.push("encerradaEm: data/hora inválida");
+    if (!t.final || typeof t.final !== "object" || !Number.isSafeInteger(t.final.pontos) || t.final.pontos < 0) e.push("final: resultado congelado ausente ou inválido");
+  } else if (t.encerradaEm !== null || t.final !== null) e.push("temporada ativa não pode ter resultado final");
+  return e;
+}
+/** Registro do diário da Jornada (pontos concedidos, fechamentos, patentes, temporadas). */
+export function validarEventoProgressao(r) {
+  const e = [];
+  if (!base(e, r)) return e;
+  camposExtras(e, r, CAMPOS.eventosProgressao);
+  if (typeof r.chave !== "string" || !/^[A-Za-z0-9_:@#.-]{3,120}$/.test(r.chave)) e.push("chave: inválida");
+  if (!Number.isInteger(r.temporada) || r.temporada < 1970 || r.temporada > 2099) e.push("temporada: inválida");
+  enumerado(e, "tipo", r.tipo, TIPOS_REGISTRO);
+  enumerado(e, "evento", r.evento, EVENTOS);
+  enumerado(e, "origem", r.origem, ORIGENS);
+  if (r.itemId !== null && (typeof r.itemId !== "string" || !/^[A-Za-z0-9_]{1,40}$/.test(r.itemId))) e.push("itemId: inválido");
+  if (r.nivel !== null && (!Number.isInteger(r.nivel) || r.nivel < 1 || r.nivel > 20)) e.push("nivel: inválido");
+  if (r.ref !== null && (typeof r.ref !== "string" || !/^[A-Za-z0-9_-]{1,40}$/.test(r.ref))) e.push("ref: inválida");
+  if (!Number.isSafeInteger(r.pontos) || r.pontos < 0 || r.pontos > 100000) e.push("pontos: precisam ser inteiro de 0 a 100.000");
+  texto(e, "titulo", r.titulo, { max: 120 });
+  texto(e, "descricao", r.descricao, { max: LIMITES.resumo, min: 0 });
+  if (!(r.dados === null || (typeof r.dados === "object" && !Array.isArray(r.dados)))) e.push("dados: precisam ser objeto ou null");
+  if (!instanteValido(r.quando)) e.push("quando: data/hora inválida");
+  return e;
+}
+
 export const VALIDADORES = {
   categorias: validarCategoria,
   receitas: validarReceita,
@@ -183,6 +231,8 @@ export const VALIDADORES = {
   movimentosMeta: validarMovimento,
   historico: validarHistorico,
   configuracoes: validarConfig,
+  temporadas: validarTemporada,
+  eventosProgressao: validarEventoProgressao,
 };
 
 /** Erro de validação com a lista de problemas (a interface mostra a mensagem; os testes conferem a lista). */
@@ -235,6 +285,16 @@ export function validarRelacoes(dados) {
   }
   for (const m of metas.values()) {
     if ((somaMov.get(m.id) || 0) !== m.valorAtual) p.push(`metas (id ${m.id}): valor atual não confere com as movimentações`);
+  }
+  if (dados.temporadas || dados.eventosProgressao) { // Jornada (schema 2+)
+    const anos = new Set((dados.temporadas || []).map((t) => t.ano));
+    if ((dados.temporadas || []).filter((t) => t.status === "ativa").length > 1) p.push("temporadas: mais de uma temporada ativa");
+    const vistas = new Set();
+    for (const r of dados.eventosProgressao || []) {
+      if (!anos.has(r.temporada)) p.push(`eventosProgressao (id ${r.id}): temporada ${r.temporada} não existe`);
+      if (vistas.has(r.chave)) p.push(`eventosProgressao (id ${r.id}): chave repetida (pontos duplicados)`);
+      vistas.add(r.chave);
+    }
   }
   const chaves = new Set();
   for (const c of dados.configuracoes || []) {

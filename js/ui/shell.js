@@ -6,17 +6,24 @@ import { icone } from "./icones.js";
 import { toast, mensagemDeErro } from "./componentes.js";
 import * as Atu from "../data/atualizacao.js";
 
+/**
+ * Navegação principal: 5 destinos (barra inferior no celular, barra lateral no PC). Cada destino agrupa rotas que já
+ * existiam — nenhuma rota foi removida: Movimentos = despesas, receitas e histórico; Planejamento = orçamento, metas e
+ * relatórios; Perfil = configurações e suas páginas. Dentro de um grupo, a barra de seção (abas) troca de tela.
+ */
 export const NAVEGACAO = [
-  { rota: "inicio", rotulo: "Início", curto: "Início", icone: "inicio" },
-  { rota: "receitas", rotulo: "Receitas", curto: "Receitas", icone: "receitas" },
-  { rota: "despesas", rotulo: "Despesas", curto: "Despesas", icone: "despesas" },
-  { rota: "orcamento", rotulo: "Orçamento", curto: "Orçamento", icone: "orcamento" },
-  { rota: "metas", rotulo: "Metas", curto: "Metas", icone: "metas" },
-  { rota: "relatorios", rotulo: "Relatórios", curto: "Relatórios", icone: "relatorios" },
-  // no celular a Jornada fica no topo (chip) e no Início, para não apertar a barra inferior
-  { rota: "jornada", rotulo: "Jornada", curto: "Jornada", icone: "trofeu", soLateral: true },
-  { rota: "configuracoes", rotulo: "Configurações", curto: "Ajustes", icone: "configuracoes" },
+  { rota: "inicio", rotulo: "Início", curto: "Início", icone: "inicio", grupo: ["inicio"] },
+  { rota: "despesas", rotulo: "Movimentos", curto: "Movimentos", icone: "movimentos", grupo: ["despesas", "receitas", "historico"], secao: "movimentos" },
+  { rota: "orcamento", rotulo: "Planejamento", curto: "Planejar", icone: "orcamento", grupo: ["orcamento", "metas", "relatorios"], secao: "planejamento" },
+  { rota: "jornada", rotulo: "Jornada", curto: "Jornada", icone: "trofeu", grupo: ["jornada"] },
+  { rota: "configuracoes", rotulo: "Perfil e ajustes", curto: "Perfil", icone: "perfil", grupo: ["configuracoes"] },
 ];
+export const SECOES = {
+  movimentos: { rotulo: "Movimentos", abas: [["despesas", "Despesas"], ["receitas", "Receitas"], ["historico", "Histórico"]] },
+  planejamento: { rotulo: "Planejamento", abas: [["orcamento", "Orçamento"], ["metas", "Metas"], ["relatorios", "Relatórios"]] },
+};
+/** Destino da navegação a que uma rota pertence (ex.: "historico" → Movimentos). */
+export const destinoDe = (rota) => { const base = rota.split("/")[0]; return NAVEGACAO.find((n) => n.grupo.includes(base)) || null; };
 
 export function simbolo(tamanho = 28) {
   return s("svg", { viewBox: "0 0 32 32", width: tamanho, height: tamanho, "aria-hidden": "true", class: "marca-svg" },
@@ -36,9 +43,9 @@ export function montarShell() {
   raiz.removeAttribute("aria-busy");
   const nav = h("nav", { class: "navegacao", "aria-label": "Navegação principal" },
     h("div", { class: "navegacao-marca" }, marca()),
-    h("ul", { class: "navegacao-lista" }, NAVEGACAO.map((item) => h("li", { class: item.soLateral ? "nav-so-lateral" : null },
+    h("ul", { class: "navegacao-lista" }, NAVEGACAO.map((item) => h("li", null,
       h("a", { href: "#/" + item.rota, class: "nav-item", dataset: { rota: item.rota } },
-        icone(item.icone, { tamanho: 22 }),
+        h("span", { class: "nav-icone", "aria-hidden": "true" }, icone(item.icone, { tamanho: 22 })),
         h("span", { class: "nav-rotulo nav-rotulo-longo" }, item.rotulo),
         h("span", { class: "nav-rotulo nav-rotulo-curto" }, item.curto),
         item.rota === "jornada" ? h("span", { class: "nav-selo", id: "nav-selo-jornada", hidden: true }) : null)))),
@@ -48,8 +55,9 @@ export function montarShell() {
       h("span", { class: "chip-offline", id: "chip-offline", hidden: navigator.onLine, title: "Sem internet: o app e os seus dados continuam funcionando" }, icone("semRede", { tamanho: 16 }), h("span", { class: "chip-offline-texto" }, "Offline")),
       h("a", { href: "#/jornada", class: "chip-jornada", id: "chip-jornada", hidden: true, dataset: { acao: "chip-jornada" } }, icone("trofeu", { tamanho: 16 }), h("span", { class: "chip-jornada-texto" }))));
   const faixa = h("div", { class: "faixa-atualizacao", id: "faixa-atualizacao", hidden: true, role: "status" });
+  const secao = h("div", { class: "secao", id: "secao" });
   const conteudo = h("main", { id: "conteudo", class: "conteudo", tabindex: "-1" });
-  raiz.append(nav, h("div", { class: "area" }, topo, faixa, conteudo));
+  raiz.append(nav, h("div", { class: "area" }, topo, faixa, secao, conteudo));
   if (!document.getElementById("avisos")) document.body.append(h("div", { id: "avisos", class: "avisos", "aria-live": "polite" }));
   addEventListener("online", atualizarRede);
   addEventListener("offline", atualizarRede);
@@ -61,11 +69,26 @@ export function montarShell() {
 function atualizarRede() { const c = $("#chip-offline"); if (c) c.hidden = navigator.onLine; }
 
 export function marcarAtivo(rota) {
-  const base = rota === "historico" ? "relatorios" : rota.split("/")[0]; // o Histórico é aberto a partir de Relatórios
+  const destino = destinoDe(rota);
   for (const a of document.querySelectorAll(".nav-item, .chip-jornada")) {
     const r = a.dataset.rota || (a.classList.contains("chip-jornada") ? "jornada" : "");
-    if (r === base) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current");
+    if (destino && r === destino.rota) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current");
   }
+  desenharSecao(rota, destino);
+}
+
+/** Barra de seção: abas do grupo (Movimentos, Planejamento) ou a volta para o Perfil nas páginas de configuração. */
+function desenharSecao(rota, destino) {
+  const el = $("#secao");
+  if (!el) return;
+  const base = rota.split("/")[0];
+  if (destino && destino.secao) {
+    const s = SECOES[destino.secao];
+    el.replaceChildren(h("nav", { class: "secao-abas", "aria-label": s.rotulo }, s.abas.map(([r, rotulo]) =>
+      h("a", { href: "#/" + r, class: "secao-aba", "aria-current": r === base ? "page" : null, dataset: { secao: r } }, rotulo))));
+  } else if (base === "configuracoes" && rota !== "configuracoes") {
+    el.replaceChildren(h("a", { href: "#/configuracoes", class: "secao-voltar", dataset: { acao: "voltar-perfil" } }, icone("esquerda", { tamanho: 18 }), "Perfil e ajustes"));
+  } else el.replaceChildren();
 }
 
 /** Atualiza os indicadores da Jornada na moldura (chip do topo no celular, selo da barra lateral). */

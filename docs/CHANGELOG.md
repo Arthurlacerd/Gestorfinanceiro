@@ -2,6 +2,40 @@
 
 Versionamento semântico (MAJOR.MINOR.PATCH). A versão vive em `js/versao.js` (fonte única).
 
+## 1.2.0 — 2026-11-30
+
+🎨 **Novo visual** (MINOR: experiência e navegação novas, compatíveis com os dados). Banco nativo v2 · schema v2 ·
+formato de backup v1 — **sem migração**: nenhuma loja, registro, regra financeira ou regra da Jornada mudou.
+
+**Interface**
+
+- Identidade escura própria (índigo profundo, superfícies quase pretas e acento violeta), mobile-first. Todas as cores
+  são tokens em `css/style.css` (`--bg-primary`, `--surface`, `--surface-elevated`, `--text-primary`, `--accent`,
+  `--success`, `--warning`, `--danger`, `--info`, `--journey`…); um teste reprova cor literal fora deles.
+- Navegação em 5 destinos — Início, Movimentos (despesas, receitas, histórico), Planejamento (orçamento, metas,
+  relatórios), Jornada e Perfil (ajustes e suas páginas) — na barra inferior do celular e na lateral do PC, com abas
+  de seção dentro de cada grupo e volta para o Perfil. Nenhuma rota foi removida.
+- Início: saudação e mês em foco, **Disponível para gastar** como número principal (com o saldo atual e o que está
+  reservado/comprometido), indicadores do mês, anel do orçamento utilizado, Jornada, metas com anéis, movimentações
+  recentes e "Para onde foi o dinheiro" (barra segmentada fina + lista).
+- Jornada: perfil de progresso com o emblema da patente dentro de um anel (caminho até a próxima patente), PF e nível
+  em destaque; conquistas em ladrilhos compactos com estados (desbloqueada, em progresso, bloqueada, oculta,
+  lendária) e detalhes ao tocar; Hall com anéis; cartão de identidade no Perfil.
+- Formulários em folha inferior com alça, campos escuros com foco evidente, abas em pílula, listas de movimentação
+  com seta de entrada/saída (além do sinal e da cor), metas com anel e orçamento com percentual ao lado da barra.
+- Microinterações leves (entrada das telas, toque que encolhe, anéis que se preenchem); tudo respeita
+  "reduzir movimento" e a opção de animações da Jornada.
+
+**Decisões registradas**
+
+- Gráficos: proporção contra um limite = medidor (em anel, com o número sempre escrito no centro); distribuição =
+  barra segmentada fina com lista de valores (não rosca). Séries na paleta categórica validada para daltonismo contra
+  a superfície nova (azul, laranja, aqua, amarelo, magenta; "Outras" em cinza).
+- Contraste conferido: texto ≥ 4,5:1 nas superfícies (texto suave 4,57:1 no pior caso), botão principal 5,1:1, borda
+  de campo ≥ 3:1; o violeta de ação não é usado como cor de texto (há um tom claro próprio para isso).
+- A identidade é escura em qualquer aparelho; a impressão continua clara. O `manifest.webmanifest` não foi alterado
+  (fora do escopo desta versão), então a tela de abertura do app instalado ainda usa as cores antigas.
+
 ## 1.1.0 — 2026-11-30
 
 🏆 **Jornada Financeira** (sistema de progressão). Banco nativo v2 · schema v2 · formato de backup v1 (inalterado).

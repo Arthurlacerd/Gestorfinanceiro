@@ -112,3 +112,47 @@ export function barrasCategorias(itens, { maximo = 7 } = {}) {
       h("span", { class: "barras-trilho", "aria-hidden": "true" }, (() => { const b = h("span", { class: "barras-barra serie-1" }); b.style.setProperty("width", Math.max(1.5, (x.valor / max) * 100) + "%"); return b; })()),
       h("span", { class: "barras-valor" }, moeda(x.valor), h("small", null, ` · ${Math.round((x.valor / total) * 100)}%`))))));
 }
+
+// ---------- medidor em anel (uma proporção contra um limite) ----------
+/**
+ * Anel medidor: o preenchimento carrega a situação (dentro/atencao/excedido, meta, jornada) e o trilho é um tom mais
+ * claro da mesma rampa. O número fica SEMPRE escrito no centro (o anel nunca é a única forma de ler o valor).
+ * @param {{percentual:number|null, nivel?:string, valor:string, legenda?:string, rotulo:string, tamanho?:string, campo?:string, conteudo?:Node}} p
+ *   conteudo: um nó para o centro (ex.: o emblema da patente) no lugar do número.
+ */
+export function anel({ percentual, nivel = "meta", valor, legenda = "", rotulo, tamanho = "medio", campo = null, conteudo = null }) {
+  const p = percentual == null ? 0 : Math.max(0, Math.min(100, percentual));
+  const arco = s("circle", { class: "anel-valor", cx: 60, cy: 60, r: 52, pathLength: 100 });
+  arco.style.setProperty("--anel-fim", String(100 - p));
+  return h("figure", { class: ["anel", `anel-${nivel}`, `anel-${tamanho}`], role: "img", "aria-label": valor ? `${rotulo}: ${valor}${legenda ? " " + legenda : ""}` : rotulo },
+    s("svg", { class: "anel-svg", viewBox: "0 0 120 120", "aria-hidden": "true", focusable: "false" },
+      s("circle", { class: "anel-trilho", cx: 60, cy: 60, r: 52 }), p > 0 ? arco : null),
+    h("figcaption", { class: "anel-centro", "aria-hidden": "true" }, conteudo, valor ? h("strong", { dataset: { campo } }, valor) : null, legenda ? h("small", null, legenda) : null));
+}
+
+// ---------- distribuição (uma soma dividida em partes): barra segmentada fina + lista ----------
+/**
+ * Para onde foi o dinheiro: até 5 partes nas cores categóricas validadas (ordem fixa, da maior para a menor) e o
+ * resto em "Outras" (cinza). A barra é fina e sem texto; a lista ao lado traz nome, valor e participação de cada parte.
+ * @param {Array<{nome:string, icone:string, valor:number}>} itens  valores em centavos
+ */
+export function segmentos(itens, { maximo = 5 } = {}) {
+  const ordenados = [...itens].filter((x) => x.valor > 0).sort((a, b) => b.valor - a.valor);
+  const partes = ordenados.slice(0, maximo).map((x, i) => ({ ...x, serie: `serie-${i + 1}` }));
+  const resto = ordenados.slice(maximo);
+  if (resto.length) partes.push({ nome: `Outras (${resto.length})`, icone: "…", valor: resto.reduce((t, x) => t + x.valor, 0), serie: "serie-outras" });
+  const total = partes.reduce((t, x) => t + x.valor, 0) || 1;
+  const pctTexto = (v) => `${Math.round((v / total) * 100)}%`;
+  return h("figure", { class: "grafico grafico-segmentos" },
+    h("div", { class: "segmentos-barra", role: "img", "aria-label": `Distribuição das despesas: ${partes.map((x) => `${x.nome} ${moeda(x.valor)} (${pctTexto(x.valor)})`).join("; ")}` },
+      partes.map((x) => {
+        const seg = h("span", { class: ["segmento", x.serie], "aria-hidden": "true" },
+          h("span", { class: "dica" }, h("span", { class: "dica-titulo" }, x.nome), h("span", { class: "dica-linha" }, h("strong", null, moeda(x.valor)), h("span", null, pctTexto(x.valor)))));
+        seg.style.setProperty("flex-grow", String(x.valor));
+        return seg;
+      })),
+    h("ul", { class: "segmentos-lista" }, partes.map((x) => h("li", { class: "segmentos-item" },
+      h("span", { class: ["legenda-chave", x.serie], "aria-hidden": "true" }),
+      h("span", { class: "segmentos-nome" }, h("span", { "aria-hidden": "true" }, x.icone + " "), x.nome),
+      h("span", { class: "segmentos-valor" }, moeda(x.valor), h("small", null, ` · ${pctTexto(x.valor)}`))))));
+}

@@ -2,7 +2,8 @@
 // Guardar dinheiro numa meta não é despesa: o valor continua no saldo, mas aparece como "reservado".
 import { h } from "./dom.js";
 import { icone } from "./icones.js";
-import { cabecalho, cartao, moeda, barra, botao, vazio, toast, modal, modalFormulario, confirmar, campo, entradaTexto, entradaValor, entradaData, areaTexto, seletor, lerValor, lerTexto, lerOpcao, formatarPercentual, par } from "./componentes.js";
+import { cabecalho, cartao, moeda, botao, vazio, toast, modal, modalFormulario, confirmar, campo, entradaTexto, entradaValor, entradaData, areaTexto, seletor, lerValor, lerTexto, lerOpcao, formatarPercentual, par } from "./componentes.js";
+import { anel } from "./graficos.js";
 import * as Metas from "../data/metas.js";
 import { progressoMeta, CATEGORIAS_META, STATUS_META, categoriaMeta } from "../nucleo/metas.js";
 import { dataBR, dataValida } from "../nucleo/datas.js";
@@ -89,8 +90,11 @@ function cartaoMeta(ctx, meta, recarregar) {
     h("header", { class: "meta-cabecalho" }, h("span", { class: "categoria-icone", "aria-hidden": "true" }, cat.icone),
       h("div", { class: "meta-titulos" }, h("h3", null, meta.nome), meta.nome === cat.nome ? null : h("small", { class: "texto-suave" }, cat.nome)),
       h("span", { class: ["etiqueta", "etiqueta-" + meta.status] }, p.atingida && meta.status === "ativa" ? "Atingida 🎉" : STATUS_META[meta.status])),
-    h("div", { class: "meta-valores" }, h("strong", { class: "valor", dataset: { campo: "valor-atual" } }, moeda(meta.valorAtual)), h("span", { class: "texto-suave" }, ` de ${moeda(meta.valorObjetivo)}`)),
-    barra({ percentual: p.percentual, nivel: p.atingida ? "dentro" : "meta", rotulo: `Progresso da meta ${meta.nome}` }),
+    h("div", { class: "meta-corpo" },
+      anel({ percentual: p.percentual, nivel: p.atingida ? "dentro" : "meta", valor: formatarPercentual(p.percentual), legenda: p.atingida ? "atingida" : "guardado", rotulo: `Progresso da meta ${meta.nome}`, tamanho: "pequeno" }),
+      h("div", { class: "meta-corpo-textos" },
+        h("div", { class: "meta-valores" }, h("strong", { class: "valor", dataset: { campo: "valor-atual" } }, moeda(meta.valorAtual)), h("span", { class: "texto-suave" }, ` de ${moeda(meta.valorObjetivo)}`)),
+        h("small", { class: "texto-suave" }, p.atingida ? "Objetivo alcançado" : `Faltam ${moeda(p.restante)}`))),
     h("dl", { class: "meta-detalhes" },
       par("Progresso", h("span", { dataset: { campo: "percentual" } }, formatarPercentual(p.percentual))),
       par("Falta", h("span", { dataset: { campo: "restante" } }, moeda(p.restante))),

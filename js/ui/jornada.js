@@ -3,7 +3,8 @@
 // Também o cartão do Início. A tela só LÊ: quem concede pontos é o motor (js/progressao) via js/data/jornada.js.
 import { h } from "./dom.js";
 import { icone } from "./icones.js";
-import { cabecalho, cartao, botao, link, aviso, vazio, toast, confirmar, mensagemDeErro, moeda, par, seletor, campo } from "./componentes.js";
+import { cabecalho, cartao, botao, link, aviso, vazio, toast, confirmar, modal, mensagemDeErro, moeda, par, seletor, campo } from "./componentes.js";
+import { anel } from "./graficos.js";
 import * as Jornada from "../data/jornada.js";
 import { ESCOPOS } from "../progressao/conquistas.js";
 import { EVENTOS, ORIGENS, TIPOS_REGISTRO } from "../progressao/eventos.js";
@@ -48,6 +49,12 @@ function medida(formato, v) {
 }
 const progressoTexto = (formato, atual, alvo) => (formato === "moeda" ? `${moeda(Math.min(atual, alvo))} de ${moeda(alvo)}` : `${numero.format(Math.min(atual, alvo))} de ${medida(formato, alvo)}`);
 
+/** Emblema da patente dentro de um anel com o progresso até a próxima patente (o "avatar" da Jornada). */
+export function avatarPatente(patente, { tamanho = "avatar", emblemaTamanho = "pequeno", classe = "" } = {}) {
+  const rotulo = patente.proxima ? `Patente ${patente.atual.sigla} · ${patente.atual.nome}: ${numero.format(patente.progresso)}% do caminho até ${patente.proxima.nome}` : `Patente ${patente.atual.sigla} · ${patente.atual.nome}: patente máxima`;
+  return anel({ percentual: patente.proxima ? patente.progresso : 100, nivel: "jornada", tamanho, rotulo, valor: "", conteudo: emblema(patente.atual, { tamanho: emblemaTamanho, classe }) });
+}
+
 // ---------- cartão do Início ----------
 /** Cartão compacto do Início: patente, PF, progresso e sequência. Clicar abre a Jornada. */
 export function cartaoInicio(estado) {
@@ -60,11 +67,10 @@ export function cartaoInicio(estado) {
     streaks.semanas.atual ? `🔥 ${plural(streaks.semanas.atual, "semana", "semanas")}` : null,
   ].filter(Boolean).join(" · ");
   return h("a", { href: "#/jornada", class: "cartao cartao-jornada", dataset: { acao: "abrir-jornada" }, "aria-label": `Jornada Financeira: patente ${patente.atual.sigla}, ${patente.atual.nome}, ${pf(estado.pontos)}. Abrir a Jornada.` },
-    emblema(patente.atual, { tamanho: "pequeno" }),
+    avatarPatente(patente),
     h("span", { class: "cartao-jornada-textos" },
       h("span", { class: "cartao-jornada-rotulo" }, `🏆 Jornada · Temporada ${estado.temporada.ano}`, titulo ? h("span", { class: "titulo-exibido" }, titulo.nome) : null),
       h("span", { class: "cartao-jornada-principal" }, h("strong", null, patente.atual.nome), h("span", { class: "cartao-jornada-pf", dataset: { campo: "jornada-pf" } }, pf(estado.pontos))),
-      barraJornada(patente.progresso, patente.proxima ? `Progresso até a patente ${patente.proxima.nome}` : "Patente máxima"),
       h("small", { class: "cartao-jornada-rodape" }, linhaFim),
       pendentes.length ? h("small", { class: "cartao-jornada-pendente" }, `${plural(pendentes.length, "mês aguarda", "meses aguardam")} fechamento`) : null),
     icone("direita", { tamanho: 18, classe: "cartao-jornada-seta" }));
@@ -74,26 +80,21 @@ export function cartaoInicio(estado) {
 function hero(e) {
   const { patente, nivel, titulos, temporada } = e;
   const titulo = titulos.ativo ? titulos.lista.find((t) => t.id === titulos.ativo) : null;
-  return h("section", { class: "jornada-hero", "aria-label": "Sua patente nesta temporada" },
+  return h("section", { class: "jornada-hero", "aria-label": "Seu progresso nesta temporada" },
     h("div", { class: "jornada-hero-topo" },
       h("span", null, `Temporada ${temporada.ano}`),
       h("span", null, temporada.diasRestantes > 0 ? `${plural(temporada.diasRestantes, "dia restante", "dias restantes")}` : "Último dia")),
-    h("div", { class: "jornada-hero-corpo" },
-      emblema(patente.atual, { tamanho: "grande", classe: "jornada-anima" }),
-      h("div", { class: "jornada-hero-patente" },
-        h("span", { class: "jornada-hero-rotulo" }, `Patente ${patente.atual.sigla} · fase ${patente.atual.fase.toLowerCase()}`),
-        h("strong", { class: "jornada-hero-nome", dataset: { campo: "patente" } }, patente.atual.nome),
-        titulo ? h("span", { class: "titulo-exibido" }, titulo.nome) : null),
-      h("div", { class: "jornada-hero-pf" }, h("strong", { dataset: { campo: "pf" } }, numero.format(e.pontos)), h("span", null, "PF"))),
-    h("p", { class: "jornada-hero-frase" }, patente.atual.descricao),
-    h("div", { class: "jornada-hero-progresso" },
-      barraJornada(patente.progresso, patente.proxima ? `Progresso até a patente ${patente.proxima.nome}` : "Patente máxima alcançada", "barra-hero"),
-      h("div", { class: "jornada-hero-legenda" },
-        h("span", null, patente.proxima ? `Faltam ${pf(patente.faltam)} para ${patente.proxima.sigla} · ${patente.proxima.nome}` : "Você alcançou a patente máxima desta temporada"),
-        h("span", { dataset: { campo: "nivel" } }, `Nível ${nivel.nivel}`))),
-    h("div", { class: "jornada-hero-nivel" },
-      h("small", null, `${numero.format(nivel.noNivel)} de ${numero.format(nivel.proximo - nivel.inicio)} PF para o nível ${nivel.nivel + 1}`),
-      barraJornada(nivel.progresso, `Progresso até o nível ${nivel.nivel + 1}`, "barra-nivel")));
+    h("div", { class: "jornada-hero-perfil" },
+      avatarPatente(patente, { tamanho: "grande", emblemaTamanho: "grande", classe: "jornada-anima" }),
+      h("span", { class: "jornada-hero-rotulo" }, `Patente ${patente.atual.sigla} · fase ${patente.atual.fase.toLowerCase()}`),
+      h("strong", { class: "jornada-hero-nome", dataset: { campo: "patente" } }, patente.atual.nome),
+      titulo ? h("span", { class: "titulo-exibido" }, titulo.nome) : null),
+    h("div", { class: "jornada-hero-numeros" },
+      h("div", { class: "jornada-hero-num" }, h("strong", { dataset: { campo: "pf" } }, numero.format(e.pontos)), h("span", null, "PF na temporada")),
+      h("div", { class: "jornada-hero-num" }, h("strong", { dataset: { campo: "nivel" } }, `Nível ${nivel.nivel}`), h("span", null, `${numero.format(nivel.noNivel)} de ${numero.format(nivel.proximo - nivel.inicio)} PF para o ${nivel.nivel + 1}`))),
+    barraJornada(nivel.progresso, `Progresso até o nível ${nivel.nivel + 1}`, "barra-nivel"),
+    h("p", { class: "jornada-hero-proxima" }, patente.proxima ? [h("span", null, "Próxima patente"), h("strong", null, `${patente.proxima.sigla} · ${patente.proxima.nome}`), h("span", null, `faltam ${pf(patente.faltam)}`)] : [h("strong", null, "Patente máxima desta temporada")]),
+    h("p", { class: "jornada-hero-frase" }, patente.atual.descricao));
 }
 
 function cartaoPendentes(e, ctx) {
@@ -253,6 +254,40 @@ function cartaoConquista(x, e) {
       h("small", { class: "conquista-escopo" }, `${ESCOPOS[c.escopo]} · +${pf(c.pontos)}`)));
 }
 
+const ROMANOS = ["I", "II", "III", "IV"];
+const ESTADOS = { feita: "desbloqueada", progresso: "em progresso", bloqueada: "bloqueada", oculta: "oculta" };
+/** Ladrilho compacto de uma conquista (estado, raridade e progresso); tocar abre os detalhes. */
+function ladrilho(x, e) {
+  const c = x.c;
+  let estado, rar, nome = c.nome, ic = c.icone, linha, prog = null;
+  if (x.tipo === "progressiva") {
+    const total = x.niveis.length;
+    rar = x.raridade;
+    estado = x.feitos === total ? "feita" : x.feitos > 0 || (x.atual || 0) > 0 ? "progresso" : "bloqueada";
+    linha = x.feitos ? `Nível ${ROMANOS[x.feitos - 1]} de ${ROMANOS[total - 1]}` : `0 de ${total} níveis`;
+    if (x.proximo) prog = ((x.atual || 0) * 100) / x.proximo.alvo;
+  } else if (x.oculta) {
+    estado = "oculta"; rar = "oculta"; nome = "Oculta"; ic = "🔒"; linha = "Aparece quando acontecer";
+  } else if (x.registro) {
+    estado = "feita"; rar = c.raridade; linha = `✓ ${dataBR(x.registro.quando.slice(0, 10))}`;
+  } else {
+    rar = c.raridade;
+    const parcial = (x.alvo > 1 || c.formato === "moeda") && (x.atual || 0) > 0;
+    estado = parcial ? "progresso" : "bloqueada";
+    linha = parcial ? `${Math.floor(Math.min(99, ((x.atual || 0) * 100) / x.alvo))}% · +${pf(c.pontos)}` : `+${pf(c.pontos)}`;
+    if (parcial) prog = ((x.atual || 0) * 100) / x.alvo;
+  }
+  const rotuloRaridade = e.raridades[rar] ? e.raridades[rar].nome.toLowerCase() : "oculta";
+  const abrir = () => modal({ titulo: x.oculta ? "Conquista oculta" : c.nome, classe: "modal-conquista", conteudo: h("ul", { class: "lista-conquistas lista-detalhe" }, cartaoConquista(x, e)),
+    acoes: [{ rotulo: "Fechar", valor: true, estilo: "secundario", acao: "fechar-conquista", autofoco: true }] });
+  return h("li", null, h("button", { type: "button", class: ["conquista-ladrilho", `conquista-${estado}`, `raridade-borda-${rar}`, rar === "lendaria" && "conquista-especial"], dataset: { conquista: x.oculta ? "oculta" : c.id, estado, acao: "ver-conquista" },
+    "aria-label": `${x.oculta ? "Conquista oculta" : nome}, ${rotuloRaridade}, ${ESTADOS[estado]}. ${linha}. Ver detalhes.`, onClick: abrir },
+    h("span", { class: "conquista-ladrilho-icone", "aria-hidden": "true" }, ic),
+    h("span", { class: "conquista-ladrilho-nome" }, nome),
+    h("small", { class: "conquista-ladrilho-linha" }, linha),
+    prog != null ? barraJornada(prog, `Progresso de ${nome}`, "barra-mini") : null));
+}
+
 function conquistas(e) {
   const secoes = [
     { id: "comum", titulo: "Comuns", filtro: (x) => x.tipo === "simples" && !x.c.oculta && x.c.raridade === "comum" },
@@ -268,7 +303,8 @@ function conquistas(e) {
       h("p", { class: "nota" }, "Nenhuma conquista premia gastar. Conquistas “1× por temporada” podem ser ganhas de novo na próxima; as “1× na vida”, uma única vez.")),
     secoes.map((s) => {
       const itens = e.conquistas.filter(s.filtro);
-      return itens.length ? cartao({ titulo: s.titulo, classe: ["secao-conquistas", `secao-${s.id}`].join(" "), rotulo: `Conquistas ${s.titulo.toLowerCase()}` }, h("ul", { class: "lista-conquistas" }, itens.map((x) => cartaoConquista(x, e)))) : null;
+      const feitas = itens.filter((x) => (x.tipo === "progressiva" ? x.feitos === x.niveis.length : !!x.registro)).length;
+      return itens.length ? cartao({ titulo: s.titulo, subtitulo: `${feitas} de ${itens.length}`, classe: ["secao-conquistas", `secao-${s.id}`].join(" "), rotulo: `Conquistas ${s.titulo.toLowerCase()}` }, h("ul", { class: "grade-conquistas" }, itens.map((x) => ladrilho(x, e)))) : null;
     }),
   ];
 }
@@ -345,8 +381,9 @@ function hall(e) {
     cartao({ titulo: "Hall da Jornada", subtitulo: "O resultado de cada temporada encerrada fica congelado aqui." },
       e.hall.length ? h("ul", { class: "lista-hall" }, e.hall.map((t) => {
         const p = patentePorSigla(t.final.patente) || PATENTES[0];
+        const caminho = Math.min(100, (t.final.pontos * 100) / PATENTES[PATENTES.length - 1].minimo);
         return h("li", { class: "hall-item", dataset: { temporada: t.ano } },
-          emblema(p, { tamanho: "medio" }),
+          anel({ percentual: caminho, nivel: "jornada", tamanho: "avatar", valor: "", rotulo: `Temporada ${t.ano}: patente ${p.sigla} ${p.nome}, ${Math.round(caminho)}% do caminho até ${PATENTES[PATENTES.length - 1].nome}`, conteudo: emblema(p, { tamanho: "pequeno" }) }),
           h("span", { class: "hall-corpo" },
             h("span", { class: "linha-topo" }, h("strong", null, `Temporada ${t.ano}`), h("span", { class: "hall-pf" }, pf(t.final.pontos))),
             h("span", null, `${p.sigla} · ${p.nome} · nível ${t.final.nivel}`),

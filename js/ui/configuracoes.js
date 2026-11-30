@@ -8,7 +8,8 @@ import { MOEDAS, ErroValidacao } from "../nucleo/validacao.js";
 import { paraCentavos, paraTexto } from "../nucleo/dinheiro.js";
 import { INFO, VERSAO_SCHEMA, VERSAO_BANCO } from "../data/database.js";
 import { dataBR } from "../nucleo/datas.js";
-import { definirPreferencia } from "../data/jornada.js";
+import { definirPreferencia, avaliar as avaliarJornada } from "../data/jornada.js";
+import { avatarPatente, pf } from "./jornada.js";
 import { aplicarPreferencias } from "./celebracao.js";
 import { tocar } from "./som.js";
 
@@ -56,8 +57,22 @@ function lerSaldoInicial(t) {
   return Number.isSafeInteger(c) ? (neg ? -c : c) : NaN;
 }
 
+/** Identidade do perfil: patente, nível, PF e título da Jornada (dados reais; nada aparece se a Jornada não abrir). */
+function cartaoPerfil(e) {
+  if (!e) return null;
+  const titulo = e.titulos.ativo ? e.titulos.lista.find((t) => t.id === e.titulos.ativo) : null;
+  return h("section", { class: "perfil-cartao", "aria-label": "Seu perfil financeiro" },
+    avatarPatente(e.patente),
+    h("div", { class: "perfil-cartao-textos" },
+      h("span", { class: "perfil-cartao-rotulo" }, "Seu perfil financeiro"),
+      h("strong", null, `${e.patente.atual.nome} · nível ${e.nivel.nivel}`),
+      h("small", null, `${pf(e.pontos)} na temporada ${e.temporada.ano}${titulo ? ` · ${titulo.nome}` : ""}`)),
+    h("a", { href: "#/jornada?aba=perfil", class: "botao botao-secundario botao-pequeno", dataset: { acao: "ver-perfil-jornada" } }, "Jornada"));
+}
+
 export async function render(ctx) {
   const cfg = ctx.cfg;
+  const jornada = await avaliarJornada().catch(() => null); // a Jornada nunca impede as configurações
   const saldo = entradaValor({ nome: "saldoInicial", valor: null, obrigatorio: false, placeholder: "0,00" });
   saldo.value = cfg.saldoInicial ? paraTexto(cfg.saldoInicial) : "";
   const form = h("form", { class: "formulario formulario-config", name: "preferencias", novalidate: true },
@@ -90,7 +105,8 @@ export async function render(ctx) {
     } catch (err) { toast(mensagemDeErro(err), "erro"); } finally { bt.disabled = false; }
   });
   return h("div", { class: "tela tela-configuracoes" },
-    cabecalho({ titulo: "Configurações" }),
+    cabecalho({ titulo: "Perfil e ajustes", subtitulo: "Preferências, Jornada, dados e aplicativo" }),
+    cartaoPerfil(jornada && jornada.estado),
     cartao({ titulo: "Preferências" }, form),
     cartaoJornada(ctx),
     h("nav", { class: "menu-config", "aria-label": "Mais configurações" }, MENU.map((m) => h("a", { href: m.href, class: "menu-config-item", dataset: { acao: "menu-" + m.href.split("/").pop() } },

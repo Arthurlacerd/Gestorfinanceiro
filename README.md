@@ -11,6 +11,7 @@ funciona sem internet e não depende de servidor, conta, API externa ou serviço
 - **Versão atual:** veja `js/versao.js` (fonte única da versão) e `docs/CHANGELOG.md`.
 - **🏆 Jornada Financeira (1.1.0):** pontos, níveis, patentes, conquistas e temporadas por hábitos financeiros
   saudáveis — nunca por gastar. Veja a seção 13.
+- **🎨 Identidade visual (1.2.0):** escura, mobile-first, com navegação em 5 destinos. Veja a seção 14.
 - **Neste repositório:** só o FINANCEIRO.GESTÃO, na raiz. Publicado no GitHub Pages do mesmo usuário, ele divide a
   origem com o Salão.gestão; os dados e caches continuam isolados (veja *Convivência com o Salão.gestão*).
 
@@ -66,7 +67,8 @@ Receitas **previstas** não entram no saldo; aparecem como "a receber". Guardar 
 ├── index.html              moldura mínima (CSP estrita) — a interface é montada pelo JavaScript
 ├── manifest.webmanifest    PWA (sem "id": a identidade é a pasta do app)
 ├── sw.js                   service worker: cache por versão, offline, atualização segura
-├── css/                    style.css (tokens, layout) · componentes.css · dashboard.css (início, gráficos) · jornada.css
+├── css/                    style.css (TOKENS: única fonte de cores · base · moldura · navegação) → componentes.css
+│                           → dashboard.css (telas e gráficos) → jornada.css
 ├── js/
 │   ├── versao.js           FONTE ÚNICA da versão + lista de cache e SHA-256 (gerados pelo build)
 │   ├── app.js              ponto de entrada (garante versao.js e carrega a inicialização)
@@ -310,6 +312,7 @@ Sem Playwright, os testes de navegador aparecem como **ignorados**, e não como 
 | `unit/progressao` | Jornada: níveis, patentes, pontuação, **duplicidade**, mês só depois de fechado e congelado, **R$ 0 sem registros não pontua**, orçamento ultrapassado, sequências, metas reais, vida × temporada, ocultas, ritmo semanal, temporada |
 | `unit/progressao_ciclo` | primeira temporada, encerramento só com dezembro fechado, temporadas em sequência, "Fechar mês", relógio voltando, **dados financeiros nunca alterados**, tudo o que o motor gera passa nos validadores |
 | `unit/progressao_balanceamento` | três perfis simulados mês a mês num ano: iniciante, regular e disciplinado; patente máxima só no fim do ano; gastar mais nunca rende mais |
+| `unit/design` | identidade visual: nenhuma cor literal fora dos tokens de `style.css`; todo `var(--token)` existe; paleta mínima e tema escuro |
 | `unit/migracoes`, `unit/sw`, `unit/build`, `unit/seguranca`, `unit/privacidade` | migrações não destrutivas e idempotentes; service worker simulado (tudo-ou-nada, sem apagar caches, escopo); build reprova 14 tipos de problema; sem innerHTML/eval/localStorage/rede externa; nenhum backup no git |
 | `e2e/aceitacao` | os **15 critérios de aceitação** pela tela, incluindo fechar e reabrir o navegador, offline, exportar/importar e atualizar para uma versão seguinte |
 | `e2e/jornada` | **migração real 1.0.0 → atual** (o app 1.0.0 do histórico do git, com dados, atualizado pelo botão): dados intactos, temporada ativa e PF; pontos pela tela sem duplicar; "Fechar mês" e mês congelado; **virada de temporada** com o relógio do navegador; offline e preferências; backup com a Jornada e backup 1.0.0 |
@@ -317,7 +320,7 @@ Sem Playwright, os testes de navegador aparecem como **ignorados**, e não como 
 | `e2e/backup_restauracao` | inválido, adulterado e versão nova recusados sem mudar nada; restauração com download antes; desfazer; **falha no meio = nada muda**; cópia local |
 | `e2e/atualizacao` | publicação inconsistente recusada; nunca atualiza sozinho; remover versões é manual; migração sintética de estrutura+dados com cópia antes e sem downgrade |
 | `e2e/convivencia` | com o **Salão.gestão real** na mesma origem: autocorreção do shell, bancos e caches isolados, os dois offline |
-| `e2e/seguranca_diagnostico`, `e2e/responsivo` | XSS e URL adulterada sem execução; CSP; Diagnóstico honesto e sem dados pessoais; 18 telas (inclusive as 5 abas da Jornada) sem rolagem lateral de 320 a 1440 px |
+| `e2e/seguranca_diagnostico`, `e2e/responsivo` | XSS e URL adulterada sem execução; CSP; Diagnóstico honesto e sem dados pessoais; 18 telas (inclusive as 5 abas da Jornada) sem rolagem lateral de 320 a 1440 px; navegação em 5 destinos com o destino certo ativo em cada rota, abas de seção e nomes inteiros a 360 px |
 | `e2e/fluxos` | guardar/retirar numa meta (valor = soma das movimentações); receita prevista → recebida; filtros do histórico; troca de moeda só muda o símbolo |
 
 ---
@@ -432,3 +435,61 @@ um ano disciplinado chega à VIII só no fim da temporada; quem gasta mais nunca
   completados retroativamente passam a contar.
 - O "hoje" da Jornada é o relógio do aparelho. Um relógio adiantado de propósito pode fechar meses antes da hora
   (e congelá-los); um relógio atrasado não concede nada.
+
+---
+
+## 14. 🎨 Identidade visual (1.2.0)
+
+Escura, mobile-first e própria do FINANCEIRO.GESTÃO: finanças + evolução + organização. Inspirada na linguagem de
+apps móveis modernos (superfícies profundas, cantos generosos, hierarquia forte, acento vibrante), sem copiar a
+identidade, os textos ou a estrutura de negócio de nenhum outro aplicativo.
+
+### Camadas de CSS
+
+```
+style.css      GLOBAL      tokens (:root — a ÚNICA fonte de cores), base, moldura, navegação, avisos, impressão
+componentes.css COMPONENTES cartões, botões, campos, janelas, abas, avisos, selos, barras, listas, movimentações
+dashboard.css   TELAS      Início, orçamento, metas, fechamento e gráficos (anel, barras, colunas, linha, segmentos)
+jornada.css     JORNADA    emblemas, perfil de progresso, conquistas, diário, Hall, celebração
+```
+
+Regras (conferidas por `tests/unit/design.test.js`): cor literal (hex/rgb/hsl) só no bloco `:root` de `style.css`;
+todo `var(--token)` usado existe; sem estilo embutido no HTML (a CSP bloqueia); `!important` só em utilitários
+(`[hidden]`, `.sr-only`), `prefers-reduced-motion`, na opção de animações da Jornada, `forced-colors` e impressão.
+
+### Tokens principais
+
+| Papel | Token | Valor |
+|---|---|---|
+| Fundo do app / painéis | `--bg-primary` / `--bg-secondary` | `#12121e` / `#191929` |
+| Cartões / blocos elevados | `--surface` / `--surface-elevated` | `#1f1f33` / `#29293f` |
+| Texto / secundário / suave | `--text-primary` / `--text-secondary` / `--text-muted` | `#f3f3fa` / `#babad0` / `#9090ad` |
+| Ação (botões) / hover | `--accent` / `--accent-hover` | `#6f4ef6` / `#5b3be0` |
+| Acento como texto | `--accent-text` | `#b6a5ff` |
+| Positivo · atenção · problema · informação | `--success` · `--warning` · `--danger` · `--info` | `#0aac23` · `#fbb315` · `#dc3c3d` · `#338ced` |
+| Jornada (progressão) | `--journey` | `#9b87f5` |
+| Bordas / campos | `--border` / `--border-field` | `#2c2c44` / `#737398` |
+
+Significado das cores, sempre acompanhado de texto ou ícone: 🟢 positivo/dentro do orçamento · 🟡 atenção/próximo do
+limite · 🔴 ultrapassado/problema · 🔵 informação · 🟣 progressão/Jornada. Despesas não usam vermelho (não são um
+"problema"): têm sinal "−" e uma seta ↓ no ícone; receitas têm "+", verde e seta ↑.
+
+### Navegação
+
+5 destinos, na barra inferior (celular) e na lateral (PC): **Início** · **Movimentos** (despesas, receitas,
+histórico) · **Planejamento** (orçamento, metas, relatórios) · **Jornada** · **Perfil** (ajustes, categorias,
+backup, diagnóstico, sobre). Dentro de um grupo, abas de seção trocam de tela; nas páginas do Perfil, "‹ Perfil e
+ajustes" volta. Todas as rotas antigas continuam funcionando (`#/receitas`, `#/historico`, `#/configuracoes/backup`…).
+
+### Gráficos
+
+Sem bibliotecas: SVG e HTML montados com DOM seguro (`js/ui/graficos.js`). Proporção contra um limite = medidor em
+anel com o número escrito no centro (o anel nunca é a única forma de ler o valor); distribuição = barra segmentada
+fina + lista com valor e participação; séries na paleta categórica validada para daltonismo **contra a superfície
+escura** (azul, laranja, aqua, amarelo, magenta; "Outras" em cinza); todo gráfico de colunas/linha tem tabela.
+
+### Acessibilidade e movimento
+
+Contraste: texto ≥ 4,5:1 em todas as superfícies, botão principal 5,1:1, borda de campo ≥ 3:1, foco sempre visível
+(anel violeta claro). Áreas de toque ≥ 44 px na navegação e nos botões. Animações leves (entrada das telas, toque,
+anéis e barras que se preenchem); `prefers-reduced-motion` desliga todas e a opção "Animações" da Jornada também.

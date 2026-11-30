@@ -79,7 +79,7 @@ export async function render(ctx) {
       h("span", { class: "linha-corpo" },
         h("span", { class: "linha-topo" }, h("span", { class: "linha-nome" }, c.nome, c.ativo ? null : h("small", { class: "texto-suave" }, " (desativada)")),
           h("span", { class: "linha-valores" }, o ? [h("strong", null, moeda(l ? l.gasto : 0)), h("span", { class: "texto-suave" }, " / " + moeda(o.limite))] : l ? h("strong", null, moeda(l.gasto)) : h("span", { class: "texto-suave" }, "Definir limite"))),
-        o ? barra({ percentual: l ? l.percentualUso : 0, nivel: l ? l.nivel : "dentro", rotulo: `${c.nome}: orçamento utilizado` }) : null,
+        o ? h("span", { class: "linha-barra" }, barra({ percentual: l ? l.percentualUso : 0, nivel: l ? l.nivel : "dentro", rotulo: `${c.nome}: orçamento utilizado` }), h("span", { class: "linha-pct" }, formatarPercentual(l ? l.percentualUso : 0))) : null,
         l || o ? h("span", { class: "linha-rodape" }, selo(l ? l.nivel : "dentro"), h("span", { class: "linha-frase" }, l ? fraseSituacao(l) : `${moeda(o.limite)} disponíveis`)) : null)));
   })) : vazio({ icone: "categorias", titulo: "Nenhuma categoria de despesa", texto: "Crie categorias em Configurações › Categorias.", acao: link({ rotulo: "Categorias", href: "#/configuracoes/categorias", estilo: "primario", pequeno: true }) });
 

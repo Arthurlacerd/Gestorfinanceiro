@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import * as A from "./_ambiente.js";
 
 const T = (nome, fn) => test(nome, { skip: A.semNavegador }, fn);
-const LARGURAS = [320, 360, 390, 430, 768, 1024, 1280, 1440];
+const LARGURAS = [320, 360, 375, 390, 412, 430, 768, 1024, 1280, 1440];
 const TELAS = [["#/inicio", "inicio"], ["#/receitas", "receitas"], ["#/despesas", "despesas"], ["#/orcamento", "orcamento"], ["#/metas", "metas"], ["#/relatorios", "relatorios"], ["#/historico", "historico"], ["#/historico?aba=alteracoes", "historico"], ["#/configuracoes", "configuracoes"], ["#/configuracoes/categorias", "configuracoes/categorias"], ["#/configuracoes/backup", "configuracoes/backup"], ["#/configuracoes/diagnostico", "configuracoes/diagnostico"], ["#/configuracoes/sobre", "configuracoes/sobre"],
   ["#/jornada", "jornada"], ["#/jornada?aba=conquistas", "jornada"], ["#/jornada?aba=diario", "jornada"], ["#/jornada?aba=perfil", "jornada"], ["#/jornada?aba=hall", "jornada"]];
 let dir, srv, nav, ctx, page;

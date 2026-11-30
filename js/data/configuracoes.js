@@ -1,4 +1,5 @@
-// Configurações do usuário (moeda, mês financeiro, alerta, saldo inicial, lembrete de backup) e chaves internas.
+// Configurações do usuário (moeda, mês financeiro, alerta, saldo inicial, lembrete de backup, preferências da Jornada)
+// e chaves internas.
 // Ficam no IndexedDB (loja "configuracoes"), nunca no localStorage. Toda mudança do usuário vai para o histórico.
 import { transacao } from "./database.js";
 import { registrar } from "./historico.js";
@@ -11,14 +12,22 @@ export const ROTULOS_CONFIG = {
   percentualAlerta: "Alerta de orçamento (%)",
   saldoInicial: "Saldo inicial",
   lembreteBackupDias: "Lembrete de backup (dias)",
+  jornadaAnimacoes: "Jornada: animações",
+  jornadaEfeitos: "Jornada: efeitos de conquista",
+  jornadaNotificacoes: "Jornada: notificações",
+  jornadaSons: "Jornada: sons",
+  jornadaTitulo: "Jornada: título exibido",
 };
 
-/** Configuração completa (valores gravados válidos; o que faltar ou estiver inválido usa o padrão). */
-export async function ler() {
-  const regs = await transacao(["configuracoes"], "readonly", (t) => t.configuracoes.todos());
+/** Configuração completa a partir dos registros gravados (o que faltar ou estiver inválido usa o padrão). */
+export function montarConfig(regs) {
   const c = { ...CONFIG_PADRAO };
   for (const r of regs) if (Object.hasOwn(CONFIG_PADRAO, r.chave) && REGRAS_CONFIG[r.chave](r.valor)) c[r.chave] = r.valor;
   return c;
+}
+/** Configuração completa (valores gravados válidos; o que faltar ou estiver inválido usa o padrão). */
+export async function ler() {
+  return montarConfig(await transacao(["configuracoes"], "readonly", (t) => t.configuracoes.todos()));
 }
 
 /** Grava uma configuração do usuário (validada) e registra antes/depois no histórico. */

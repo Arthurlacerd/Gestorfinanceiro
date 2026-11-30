@@ -1,0 +1,271 @@
+/* FINANCEIRO.GESTÃO — 🏆 Jornada Financeira: emblemas, cartão do Início, tela da Jornada, conquistas, diário e
+   celebração. As cores da Jornada NÃO usam verde/âmbar/vermelho (reservados para a situação do orçamento): o
+   progresso usa um violeta próprio; a raridade é sempre escrita por extenso (a cor só acompanha o texto). */
+:root {
+  --jornada: #6a4fd1; --jornada-forte: #5a3fc0; --jornada-trilho: #e8e3fb; --jornada-fundo: #f3f0fe; --jornada-texto: #4f37b3;
+  --raro-comum: #2b8a3e; --raro-comum-fundo: #e9f6ec;
+  --raro-rara: #1c6fc7; --raro-rara-fundo: #e6f0fc;
+  --raro-epica: #7a3fd0; --raro-epica-fundo: #f2eafd;
+  --raro-lendaria: #a76a00; --raro-lendaria-fundo: #fff3d6;
+  --hall-ouro: #c9952b;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --jornada: #9b87f5; --jornada-forte: #b3a3f8; --jornada-trilho: #2b2547; --jornada-fundo: #1f1b35; --jornada-texto: #c2b6fb;
+    --raro-comum: #69c97a; --raro-comum-fundo: #16301d;
+    --raro-rara: #74b0f2; --raro-rara-fundo: #15283f;
+    --raro-epica: #b993f5; --raro-epica-fundo: #2a1d42;
+    --raro-lendaria: #f0c25a; --raro-lendaria-fundo: #352a12;
+  }
+}
+
+/* ---------- moldura: item da barra lateral (só PC) e chip do topo (só celular) ---------- */
+.navegacao-lista > li.nav-so-lateral { display: none; }
+@media (min-width: 900px) { .navegacao-lista > li.nav-so-lateral { display: flex; } }
+.nav-selo { margin-left: auto; padding: 1px 8px; border-radius: 999px; background: var(--jornada-fundo); color: var(--jornada-texto); font-size: 11.5px; font-weight: 750; letter-spacing: .02em; }
+.topo-chips { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.chip-jornada {
+  display: inline-flex; align-items: center; gap: 6px; min-height: 32px; padding: 4px 11px; border-radius: 999px;
+  background: var(--jornada-fundo); color: var(--jornada-texto); font-size: 12.5px; font-weight: 700; text-decoration: none; white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.chip-jornada[aria-current="page"] { box-shadow: inset 0 0 0 1.5px var(--jornada); }
+@media (max-width: 374px) { .chip-offline-texto { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); } .marca-nome { font-size: 12.5px; } }
+.toast-jornada { border-left-color: var(--jornada-forte); }
+
+/* ---------- emblema da patente (hexágono) ---------- */
+.emblema {
+  --t: 48px; --c1: #8792a8; --c2: #5d6782; --tx: #fff;
+  position: relative; flex: none; display: grid; place-items: center; width: var(--t); height: calc(var(--t) * 1.1);
+  clip-path: polygon(50% 0, 96% 25%, 96% 75%, 50% 100%, 4% 75%, 4% 25%);
+  background: linear-gradient(150deg, var(--c1), var(--c2)); color: var(--tx);
+}
+.emblema::after { /* brilho interno */
+  content: ""; position: absolute; inset: 7%; clip-path: inherit; background: linear-gradient(180deg, rgba(255, 255, 255, .28), rgba(255, 255, 255, 0) 55%); pointer-events: none;
+}
+.emblema-sigla { position: relative; z-index: 1; font-weight: 850; font-size: calc(var(--t) * .34); letter-spacing: .02em; text-shadow: 0 1px 2px rgba(0, 0, 0, .35); font-family: Georgia, "Times New Roman", serif; }
+.emblema-pequeno { --t: 38px; }
+.emblema-medio { --t: 48px; }
+.emblema-grande { --t: 76px; }
+.emblema-1 { --c1: #9aa4b8; --c2: #66708a; }             /* Iniciante — aço */
+.emblema-2 { --c1: #c98a5a; --c2: #8c5530; }             /* Aprendiz — bronze */
+.emblema-3 { --c1: #d79a63; --c2: #9a5a26; }             /* Organizador — bronze polido */
+.emblema-4 { --c1: #c3cbd8; --c2: #7c879c; --tx: #1b2232; } /* Controlador — prata */
+.emblema-4 .emblema-sigla { text-shadow: 0 1px 0 rgba(255, 255, 255, .5); }
+.emblema-5 { --c1: #f2c45a; --c2: #b8861b; --tx: #3a2700; } /* Estrategista — ouro */
+.emblema-5 .emblema-sigla, .emblema-6 .emblema-sigla { text-shadow: 0 1px 0 rgba(255, 255, 255, .45); }
+.emblema-6 { --c1: #ffd76e; --c2: #c58a10; --tx: #3a2700; } /* Arquiteto — ouro intenso */
+.emblema-7 { --c1: #6fd6d0; --c2: #24857f; }             /* Mestre — platina azulada */
+.emblema-8 { --c1: #a98bff; --c2: #5b34d6; }             /* Visionário — cristal violeta */
+
+/* ---------- cartão do Início ---------- */
+.cartao-jornada {
+  display: flex; align-items: center; gap: 14px; text-decoration: none; color: var(--texto);
+  border-color: color-mix(in srgb, var(--jornada) 28%, var(--borda));
+  background: linear-gradient(100deg, var(--jornada-fundo), var(--superficie) 70%);
+}
+.cartao-jornada:hover { border-color: var(--jornada); }
+.cartao-jornada-textos { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 5px; }
+.cartao-jornada-rotulo { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 8px; color: var(--jornada-texto); font-size: 12px; font-weight: 700; letter-spacing: .02em; }
+.cartao-jornada-principal { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; font-size: 16px; }
+.cartao-jornada-pf { font-weight: 800; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.cartao-jornada-rodape { color: var(--texto-3); font-size: 12.5px; }
+.cartao-jornada-pendente { color: var(--jornada-texto); font-size: 12.5px; font-weight: 650; }
+.cartao-jornada-seta { flex: none; color: var(--texto-3); }
+.titulo-exibido { display: inline-flex; padding: 1px 9px; border-radius: 999px; background: var(--jornada); color: #fff; font-size: 11.5px; font-weight: 700; letter-spacing: .02em; }
+@media (prefers-color-scheme: dark) { .titulo-exibido { color: #1a1433; } }
+
+/* barras da Jornada (violeta) */
+.barra-jornada { background: var(--jornada-trilho); }
+.barra-jornada .barra-preenchimento { background: var(--jornada); }
+
+/* ---------- tela ---------- */
+.abas-jornada { overflow-x: auto; scrollbar-width: none; -webkit-overflow-scrolling: touch;
+  /* sombras de rolagem: aparecem só no lado em que ainda há abas escondidas */
+  background:
+    linear-gradient(to right, var(--superficie-3) 40%, transparent) left center / 24px 100% no-repeat local,
+    linear-gradient(to left, var(--superficie-3) 40%, transparent) right center / 24px 100% no-repeat local,
+    radial-gradient(farthest-side at 0 50%, rgba(16, 24, 40, .22), transparent) left center / 10px 100% no-repeat scroll,
+    radial-gradient(farthest-side at 100% 50%, rgba(16, 24, 40, .22), transparent) right center / 10px 100% no-repeat scroll,
+    var(--superficie-3);
+}
+.abas-jornada::-webkit-scrollbar { display: none; }
+.aba-curta { display: none; }
+@media (max-width: 479px) { .abas-jornada .aba { padding: 8px 10px; } .aba-longa { display: none; } .aba-curta { display: inline; } }
+
+.jornada-hero {
+  position: relative; overflow: hidden; display: flex; flex-direction: column; gap: 14px;
+  padding: 20px; border-radius: var(--raio); color: #fff;
+  background: radial-gradient(120% 140% at 100% 0, #5a46c9 0, transparent 55%), linear-gradient(140deg, #24308c, #17206a 60%, #111845);
+  box-shadow: var(--sombra);
+}
+@media (prefers-color-scheme: dark) { .jornada-hero { background: radial-gradient(120% 140% at 100% 0, #4a3aa8 0, transparent 55%), linear-gradient(140deg, #1c2675, #141b57 60%, #0d1236); } }
+.jornada-hero-topo { display: flex; justify-content: space-between; gap: 12px; font-size: 12.5px; font-weight: 650; opacity: .85; letter-spacing: .02em; }
+.jornada-hero-corpo { display: flex; align-items: center; gap: 16px; }
+.jornada-hero-patente { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: flex-start; gap: 3px; }
+.jornada-hero-rotulo { font-size: 12.5px; opacity: .8; font-weight: 600; }
+.jornada-hero-nome { font-size: 24px; font-weight: 800; letter-spacing: -.01em; line-height: 1.15; }
+.jornada-hero .titulo-exibido { background: rgba(255, 255, 255, .18); color: #fff; }
+.jornada-hero-pf { display: flex; flex-direction: column; align-items: flex-end; line-height: 1; }
+.jornada-hero-pf strong { font-size: 32px; font-weight: 850; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
+.jornada-hero-pf span { margin-top: 4px; font-size: 12px; font-weight: 700; opacity: .8; letter-spacing: .08em; }
+.jornada-hero-frase { margin: 0; font-size: 14px; opacity: .9; max-width: 60ch; }
+.jornada-hero-progresso, .jornada-hero-nivel { display: flex; flex-direction: column; gap: 6px; }
+.jornada-hero-legenda { display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; font-size: 13px; }
+.jornada-hero-legenda span:last-child { font-weight: 750; }
+.jornada-hero-nivel small { font-size: 12px; opacity: .8; }
+.jornada-hero .barra { background: rgba(255, 255, 255, .18); }
+.jornada-hero .barra-hero { height: 10px; }
+.jornada-hero .barra-hero .barra-preenchimento { background: linear-gradient(90deg, #b9a8ff, #ffffff); }
+.jornada-hero .barra-nivel { height: 5px; }
+.jornada-hero .barra-nivel .barra-preenchimento { background: rgba(255, 255, 255, .75); }
+@media (max-width: 479px) {
+  .jornada-hero { padding: 16px 14px; }
+  .jornada-hero-corpo { gap: 12px; }
+  .jornada-hero .emblema-grande { --t: 60px; }
+  .jornada-hero-nome { font-size: 20px; }
+  .jornada-hero-pf strong { font-size: 26px; }
+}
+
+.jornada-colunas { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 16px; }
+.sequencias { display: flex; flex-direction: column; gap: 12px; }
+.sequencia { display: flex; align-items: center; gap: 12px; }
+.sequencia > span:last-child { display: flex; flex-direction: column; min-width: 0; }
+.sequencia strong { font-size: 17px; }
+.sequencia small { color: var(--texto-3); font-size: 12.5px; }
+.sequencia-icone, .conquista-icone, .maestria-icone, .titulo-icone, .diario-icone {
+  flex: none; display: grid; place-items: center; width: 40px; height: 40px; border-radius: 12px; background: var(--superficie-3); font-size: 20px;
+}
+.contagem-conquistas { margin: 0 0 10px; }
+.contagem-conquistas strong { font-size: 22px; font-variant-numeric: tabular-nums; }
+
+.lista-pendentes, .lista-proximos, .lista-diario, .lista-conquistas, .lista-titulos, .lista-maestrias, .lista-hall, .lista-ranking, .lista-opcoes, .celebracao-lista, .diario-semanas { margin: 0; padding: 0; list-style: none; }
+.lista-pendentes li { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 0; border-top: 1px solid var(--borda); }
+.lista-pendentes li:first-child { border-top: 0; padding-top: 0; }
+.pendente-textos { display: flex; flex-direction: column; min-width: 0; }
+.cartao-pendentes { border-color: color-mix(in srgb, var(--jornada) 35%, var(--borda)); }
+.lista-proximos li, .lista-maestrias li, .lista-titulos li { display: flex; gap: 12px; padding: 10px 0; border-top: 1px solid var(--borda); }
+.lista-proximos li:first-child, .lista-maestrias li:first-child, .lista-titulos li:first-child { border-top: 0; padding-top: 0; }
+.proximo-corpo, .maestria-corpo { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 6px; }
+.proximo-corpo small, .maestria-corpo small { font-size: 12.5px; }
+
+/* ---------- conquistas ---------- */
+.lista-conquistas { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 12px; }
+.conquista { display: flex; gap: 12px; padding: 12px; border: 1px solid var(--borda); border-radius: var(--raio-m); background: var(--superficie-2); min-width: 0; }
+.conquista-corpo { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 6px; }
+.conquista-topo { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
+.conquista-topo strong { font-size: 14.5px; }
+.conquista-descricao { margin: 0; color: var(--texto-2); font-size: 13px; }
+.conquista-escopo, .conquista-data { font-size: 12px; color: var(--texto-3); }
+.conquista-data { color: var(--texto-2); font-weight: 650; }
+.conquista-pendente .conquista-icone { filter: grayscale(1); opacity: .55; }
+.conquista-feita { background: var(--superficie); border-color: color-mix(in srgb, var(--jornada) 35%, var(--borda)); }
+.conquista-feita .conquista-icone { background: var(--jornada-fundo); }
+.conquista-oculta { border-style: dashed; }
+.conquista-oculta .conquista-icone { font-size: 18px; }
+.conquista-niveis { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; margin: 2px 0 0; padding: 0; list-style: none; }
+@media (max-width: 479px) { .conquista-niveis { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.lista-conquistas .conquista-progressiva { grid-column: 1 / -1; }
+.raridade-progressiva { background: var(--jornada-fundo); color: var(--jornada-texto); }
+.conquista-nivel { display: flex; flex-direction: column; gap: 1px; padding: 6px 8px; border-radius: 9px; background: var(--superficie-3); font-size: 12px; border-top: 3px solid var(--borda-forte); min-width: 0; }
+.conquista-nivel > span { overflow-wrap: anywhere; }
+.conquista-nivel-nome { font-weight: 800; font-family: Georgia, "Times New Roman", serif; }
+.conquista-nivel small { color: var(--texto-3); }
+.conquista-nivel-feito { background: var(--jornada-fundo); }
+.conquista-nivel-feito small { color: var(--jornada-texto); font-weight: 700; }
+.raridade-borda-comum { border-top-color: var(--raro-comum); }
+.raridade-borda-rara { border-top-color: var(--raro-rara); }
+.raridade-borda-epica { border-top-color: var(--raro-epica); }
+.raridade-borda-lendaria { border-top-color: var(--raro-lendaria); }
+.raridade { flex: none; display: inline-flex; padding: 1px 8px; border-radius: 999px; font-size: 11.5px; font-weight: 750; white-space: nowrap; background: var(--superficie-3); color: var(--texto-2); }
+.raridade-comum { background: var(--raro-comum-fundo); color: var(--raro-comum); }
+.raridade-rara { background: var(--raro-rara-fundo); color: var(--raro-rara); }
+.raridade-epica { background: var(--raro-epica-fundo); color: var(--raro-epica); }
+.raridade-lendaria { background: var(--raro-lendaria-fundo); color: var(--raro-lendaria); }
+.conquista-feita.conquista-lendaria { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--raro-lendaria) 45%, transparent); }
+
+/* ---------- diário ---------- */
+.lista-diario { display: flex; flex-direction: column; }
+.diario-item { display: flex; align-items: flex-start; gap: 12px; padding: 10px 0; border-top: 1px solid var(--borda); }
+.diario-item:first-child { border-top: 0; padding-top: 0; }
+.diario-icone { width: 34px; height: 34px; border-radius: 10px; font-size: 17px; }
+.diario-textos { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+.diario-textos strong { font-size: 14px; overflow-wrap: anywhere; }
+.diario-descricao { color: var(--texto-2); font-size: 12.5px; overflow-wrap: anywhere; }
+.diario-auditoria { color: var(--texto-3); font-size: 11.5px; overflow-wrap: anywhere; }
+.diario-pontos { flex: none; font-weight: 800; font-size: 13.5px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.diario-pontos-ganhos { color: var(--jornada-texto); }
+.diario-pontos-zero { color: var(--texto-3); }
+.diario-grupo summary { display: flex; flex-direction: column; cursor: pointer; list-style: none; }
+.diario-grupo summary::-webkit-details-marker { display: none; }
+.diario-grupo summary strong::after { content: " ▾"; color: var(--texto-3); font-weight: 400; }
+.diario-grupo details[open] summary strong::after { content: " ▴"; }
+.diario-semanas { margin-top: 6px; font-size: 12px; color: var(--texto-3); }
+.diario-semanas li + li { margin-top: 2px; }
+
+/* ---------- perfil, títulos e maestrias ---------- */
+.perfil-topo { display: flex; align-items: center; gap: 12px; }
+.tela-jornada .par-valor { white-space: nowrap; }
+.perfil-topo > span:last-child { display: flex; flex-direction: column; }
+.perfil-topo strong { font-size: 17px; }
+.lista-titulos { margin-top: 14px; }
+.lista-titulos li > span:last-child { display: flex; flex-direction: column; min-width: 0; }
+.titulo-bloqueado strong { color: var(--texto-2); }
+.titulo-bloqueado .titulo-icone { opacity: .6; }
+
+/* ---------- Hall e ranking ---------- */
+.lista-hall li { display: flex; align-items: center; gap: 14px; padding: 12px 0; border-top: 1px solid var(--borda); }
+.lista-hall li:first-child { border-top: 0; padding-top: 0; }
+.hall-corpo { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; font-size: 13.5px; }
+.hall-pf, .ranking-pf { font-weight: 800; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.lista-ranking li { display: flex; align-items: center; gap: 12px; padding: 10px 0; border-top: 1px solid var(--borda); }
+.lista-ranking li:first-child { border-top: 0; padding-top: 0; }
+.ranking-posicao { flex: none; width: 34px; height: 34px; display: grid; place-items: center; border-radius: 50%; background: var(--superficie-3); font-weight: 800; font-size: 13px; }
+.lista-ranking li:first-child .ranking-posicao { background: var(--hall-ouro); color: #2b1d00; }
+.ranking-corpo { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.ranking-atual .ranking-corpo strong::after { content: " •"; color: var(--jornada); }
+
+/* ---------- configurações ---------- */
+.lista-opcoes li + li { border-top: 1px solid var(--borda); }
+.opcao-rotulo { display: flex; align-items: flex-start; gap: 12px; padding: 10px 0; cursor: pointer; }
+.opcao-rotulo input { flex: none; width: 20px; height: 20px; margin: 2px 0 0; accent-color: var(--jornada); }
+.opcao-textos { display: flex; flex-direction: column; min-width: 0; }
+.opcao-textos small { font-size: 12.5px; }
+
+/* ---------- celebração ---------- */
+.modal-celebracao .modal-corpo { padding-top: 4px; }
+.celebracao { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 8px 4px 4px; text-align: center; }
+.celebracao-icone { position: relative; display: grid; place-items: center; width: 96px; height: 96px; margin-bottom: 4px; border-radius: 50%; font-size: 48px;
+  background: radial-gradient(circle, var(--jornada-fundo) 0, var(--jornada-fundo) 55%, transparent 72%); }
+.celebracao-rara .celebracao-icone { background: radial-gradient(circle, var(--raro-rara-fundo) 0 55%, transparent 72%); }
+.celebracao-epica .celebracao-icone { background: radial-gradient(circle, var(--raro-epica-fundo) 0 55%, transparent 72%); }
+.celebracao-lendaria .celebracao-icone { background: radial-gradient(circle, var(--raro-lendaria-fundo) 0 55%, transparent 72%); }
+.celebracao-nome { font-size: 20px; font-weight: 800; letter-spacing: -.01em; }
+.celebracao-frase { margin: 0; color: var(--texto-2); font-size: 14.5px; max-width: 42ch; }
+.celebracao-pf { margin: 2px 0; color: var(--jornada-texto); font-size: 18px; font-weight: 850; font-variant-numeric: tabular-nums; }
+.celebracao-fase { color: var(--jornada-texto); font-size: 12.5px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; }
+.celebracao-lista { align-self: stretch; margin-top: 8px; max-height: 46vh; overflow: auto; text-align: left; }
+.celebracao-lista li { display: flex; align-items: center; gap: 10px; padding: 8px 0; border-top: 1px solid var(--borda); font-size: 14px; }
+.celebracao-lista li > span:nth-child(2) { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.celebracao-lista strong { color: var(--jornada-texto); white-space: nowrap; }
+
+/* faíscas (efeitos) */
+.faiscas { position: absolute; inset: 50% auto auto 50%; width: 0; height: 0; pointer-events: none; }
+.faiscas i { position: absolute; left: -3px; top: -3px; width: 6px; height: 6px; border-radius: 50%; background: var(--jornada); opacity: 0;
+  transform: rotate(var(--angulo)) translateY(0); animation: jornada-faisca .9s ease-out var(--atraso) both; }
+.faiscas i:nth-child(3n) { background: var(--raro-lendaria); }
+.faiscas i:nth-child(3n + 1) { background: var(--raro-rara); }
+@keyframes jornada-faisca { 0% { opacity: 0; transform: rotate(var(--angulo)) translateY(0) scale(.6); } 20% { opacity: 1; } 100% { opacity: 0; transform: rotate(var(--angulo)) translateY(-64px) scale(1); } }
+
+/* animações (respeitam a preferência da Jornada e o "reduzir movimento" do sistema) */
+.jornada-anima { animation: jornada-surgir .42s cubic-bezier(.2, .9, .3, 1.25) both; }
+.modal-celebracao[open] { animation: jornada-janela .28s ease-out both; }
+@keyframes jornada-surgir { from { opacity: 0; transform: scale(.86); } to { opacity: 1; transform: none; } }
+@keyframes jornada-janela { from { opacity: 0; transform: translateY(14px) scale(.98); } to { opacity: 1; transform: none; } }
+.jornada-hero .emblema.jornada-anima { animation: jornada-surgir .5s cubic-bezier(.2, .9, .3, 1.25) both; }
+:root[data-jornada-animacoes="nao"] .jornada-anima, :root[data-jornada-animacoes="nao"] .modal-celebracao, .sem-animacao, .sem-animacao .jornada-anima { animation: none !important; }
+:root[data-jornada-animacoes="nao"] .faiscas { display: none; }
+:root[data-jornada-animacoes="nao"] .barra-jornada .barra-preenchimento { transition: none; }
+
+@media (forced-colors: active) { .emblema { forced-color-adjust: none; } .barra-jornada .barra-preenchimento { background: Highlight !important; } }
+@media print { .chip-jornada, .abas-jornada { display: none !important; } .jornada-hero { color: #000; background: none; border: 1px solid #999; } }

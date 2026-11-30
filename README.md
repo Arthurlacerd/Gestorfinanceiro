@@ -9,8 +9,10 @@ funciona sem internet e não depende de servidor, conta, API externa ou serviço
 > Orçamento de Gasolina: R$ 290,00 · Gasto: R$ 300,00 · Excedente: R$ 10,00 → **🔴 ORÇAMENTO ULTRAPASSADO**
 
 - **Versão atual:** veja `js/versao.js` (fonte única da versão) e `docs/CHANGELOG.md`.
-- **Neste repositório:** a pasta `financeiro.gestao/` é um aplicativo independente. A raiz do repositório contém
-  outro aplicativo, o Salão.gestão; o FINANCEIRO não altera nenhum arquivo dele (veja *Convivência com o Salão.gestão*).
+- **🏆 Jornada Financeira (1.1.0):** pontos, níveis, patentes, conquistas e temporadas por hábitos financeiros
+  saudáveis — nunca por gastar. Veja a seção 13.
+- **Neste repositório:** só o FINANCEIRO.GESTÃO, na raiz. Publicado no GitHub Pages do mesmo usuário, ele divide a
+  origem com o Salão.gestão; os dados e caches continuam isolados (veja *Convivência com o Salão.gestão*).
 
 ---
 
@@ -60,16 +62,18 @@ Receitas **previstas** não entram no saldo; aparecem como "a receber". Guardar 
 ## 2. Estrutura
 
 ```
-financeiro.gestao/
+(raiz do repositório)
 ├── index.html              moldura mínima (CSP estrita) — a interface é montada pelo JavaScript
 ├── manifest.webmanifest    PWA (sem "id": a identidade é a pasta do app)
 ├── sw.js                   service worker: cache por versão, offline, atualização segura
-├── css/                    style.css (tokens, layout) · componentes.css · dashboard.css (início, gráficos)
+├── css/                    style.css (tokens, layout) · componentes.css · dashboard.css (início, gráficos) · jornada.css
 ├── js/
 │   ├── versao.js           FONTE ÚNICA da versão + lista de cache e SHA-256 (gerados pelo build)
 │   ├── app.js              ponto de entrada (garante versao.js e carrega a inicialização)
 │   ├── inicializacao.js    banco → migrações → configurações → service worker → telas
 │   ├── router.js · telas.js     rotas por hash (#/despesas?mes=2026-11)
+│   ├── progressao/         JORNADA: lógica pura (eventos, níveis, patentes, temporadas, sequências, fatos,
+│   │                       conquistas, títulos, motor, ciclo) — sem DOM e sem banco; testada no Node
 │   ├── nucleo/             LÓGICA pura (sem DOM, sem banco; testada no Node)
 │   │   ├── dinheiro.js     centavos inteiros, leitura e formatação de valores
 │   │   ├── datas.js        datas AAAA-MM-DD, mês financeiro, troca de mês
@@ -84,11 +88,13 @@ financeiro.gestao/
 │   │   ├── historico.js · configuracoes.js · consultas.js
 │   │   ├── backup.js       exportar, validar, restaurar, cópias
 │   │   ├── atualizacao.js  service worker e atualização do código
+│   │   ├── jornada.js      Jornada: lê os dados, roda o motor e grava o diário (uma transação, sem duplicar)
 │   │   └── diagnostico.js
 │   └── ui/                 INTERFACE (DOM seguro, sem innerHTML)
 │       ├── dom.js · componentes.js · icones.js · shell.js · graficos.js
 │       └── dashboard.js · receitas.js · despesas.js · orcamento.js · metas.js · relatorios.js
 │           historico.js · configuracoes.js · categorias.js · backup.js · diagnostico.js
+│           jornada.js (tela 🏆) · celebracao.js (avisos e celebração) · som.js (sons opcionais)
 ├── assets/icons/           ícones (SVG fonte + PNG gerados)
 ├── tools/                  construir.mjs (build/validação) · servir.mjs (servidor local) · gerar_icones.mjs
 ├── tests/                  unit/ (node:test, sem navegador) · e2e/ (Chromium via Playwright)
@@ -157,6 +163,8 @@ navegador desliga o modo offline.
 | `historico` | id, quando, entidade, entidadeId, acao, resumo, antes, depois | quando, entidade |
 | `configuracoes` | chave, valor | — |
 | `copias` | id, criadoEm, motivo, versaoApp, schema, contagem, checksum, bytes, conteudo | criadoEm |
+| `temporadas` *(v2)* | **ano** (chave), dataInicio, dataFim, status (`ativa`/`concluida`), criadoEm, encerradaEm, final (resultado congelado) | status |
+| `eventosProgressao` *(v2)* | id, chave, temporada, tipo, evento, origem, itemId, nivel, ref, pontos, titulo, descricao, dados, quando | **chave (único)**, temporada, quando |
 
 - Todos os valores monetários (`valor`, `limite`, `valorObjetivo`, `valorAtual`, `saldoInicial`) são **centavos inteiros**.
 - `categoriaId` guarda o **id** da categoria, o campo "categoria" da especificação. Renomear uma categoria não altera
@@ -165,7 +173,8 @@ navegador desliga o modo offline.
   planejada. É um registro histórico: criar um orçamento depois não reescreve despesas antigas.
 - `valorAtual` de uma meta só muda por **movimentação** (guardar ou retirar), e o diagnóstico e a restauração conferem
   que ele bate com a soma das movimentações.
-- Configurações do usuário: `moeda`, `diaInicioMes`, `percentualAlerta`, `saldoInicial`, `lembreteBackupDias`.
+- Configurações do usuário: `moeda`, `diaInicioMes`, `percentualAlerta`, `saldoInicial`, `lembreteBackupDias` e, desde
+  a 1.1.0, `jornadaAnimacoes`, `jornadaEfeitos`, `jornadaNotificacoes`, `jornadaSons` e `jornadaTitulo`.
   Chaves internas do aparelho (`schemaVersao`, `historicoMigracoes`, `ultimoBackupEm`, `instaladoEm`, `versoesUsadas`)
   **não** vão no backup.
 - **Mesma origem que o Salão.gestão:** o nome do banco, os caches (`financeiro-gestao-*`) e a única chave de
@@ -187,8 +196,11 @@ Garantias, conferidas pelo build e pelos testes:
 - migração que apaga loja, índice ou dados é reprovada pelo build;
 - cada migração aplicada fica no histórico.
 
-Para criar a migração 2: adicione `{ versao: 2, descricao, estrutura?, dados?, backup }` ao fim da lista, atualize
-`banco`/`schema` em `js/versao.js` e rode o build.
+Migrações publicadas: **1** (estrutura inicial, 1.0.0) e **2** (Jornada Financeira: lojas `temporadas` e
+`eventosProgressao` + preferências, 1.1.0). Para criar a migração 3: adicione `{ versao: 3, descricao, estrutura?,
+dados?, backup }` ao fim da lista, atualize `banco`/`schema` em `js/versao.js`, acrescente as tabelas novas do backup
+em `TABELAS_POR_SCHEMA` (`js/nucleo/backup_formato.js`) e rode o build. As migrações publicadas não mudam: a lista de
+configurações da migração 1 está congelada em `CONFIG_V1`.
 
 ---
 
@@ -198,12 +210,16 @@ Para criar a migração 2: adicione `{ versao: 2, descricao, estrutura?, dados?,
 
 ```json
 { "formato": "financeiro.gestao/backup", "versaoFormato": 1, "aplicativo": "FINANCEIRO.GESTÃO",
-  "versaoApp": "1.0.0", "schema": 1, "banco": 1, "criadoEm": "2026-11-29T21:30:00.000Z",
+  "versaoApp": "1.1.0", "schema": 2, "banco": 2, "criadoEm": "2026-11-30T21:30:00.000Z",
   "unidadeValores": "centavos", "contagem": { "despesas": 42, ... },
   "integridade": { "algoritmo": "SHA-256", "checksum": "…" },
   "dados": { "categorias": [], "receitas": [], "despesas": [], "orcamentos": [], "metas": [],
-             "movimentosMeta": [], "historico": [], "configuracoes": [] } }
+             "movimentosMeta": [], "historico": [], "configuracoes": [],
+             "temporadas": [], "eventosProgressao": [] } }      ← as duas últimas a partir do schema 2 (1.1.0)
 ```
+
+Cada backup traz exatamente as tabelas do schema em que foi gerado (`TABELAS_POR_SCHEMA`). Um backup do schema 1
+(1.0.0) é levado ao schema atual pelas migrações: a Jornada chega vazia e é recalculada a partir dos dados restaurados.
 
 O checksum é o SHA-256 do **JSON canônico** de `dados`, com chaves em ordem alfabética. Qualquer alteração no conteúdo
 é detectada.
@@ -251,7 +267,7 @@ offline) e `integridade` (SHA-256 de cada arquivo) são **gerados** pelo build. 
 1. Crie uma branch, altere o código e atualize `versao`/`data`/`alteracoes` em `js/versao.js` e o `docs/CHANGELOG.md`.
 2. Rode `node tools/construir.mjs`, que gera a lista de cache e os hashes e valida tudo (sai com código 0).
 3. Rode `npm test` (build em verificação + unitários + navegador), com 0 falhas.
-4. Abra um Pull Request. O workflow **Verificar FINANCEIRO.GESTÃO** (`.github/workflows/financeiro.yml`) roda o build
+4. Abra um Pull Request. O workflow **Verificar FINANCEIRO.GESTÃO** (`.github/workflows/verificar.yml`) roda o build
    e os testes unitários. Faça **um único merge**.
 
 **Nunca** publique enviando arquivos soltos: um estado intermediário seria recusado pelo service worker, e a versão em
@@ -291,13 +307,17 @@ Sem Playwright, os testes de navegador aparecem como **ignorados**, e não como 
 | `unit/datas` | datas válidas; **troca de mês** e de ano; mês financeiro com início no dia 5; fuso (São Paulo × Tóquio) |
 | `unit/metas_fechamento` | meta 30% / faltam R$ 4.200; quanto guardar por mês; fechamento do exemplo de novembro |
 | `unit/validacao`, `unit/backup_formato` | cada regra de registro; checksum canônico; adulteração; versão mais nova; migração de backup |
+| `unit/progressao` | Jornada: níveis, patentes, pontuação, **duplicidade**, mês só depois de fechado e congelado, **R$ 0 sem registros não pontua**, orçamento ultrapassado, sequências, metas reais, vida × temporada, ocultas, ritmo semanal, temporada |
+| `unit/progressao_ciclo` | primeira temporada, encerramento só com dezembro fechado, temporadas em sequência, "Fechar mês", relógio voltando, **dados financeiros nunca alterados**, tudo o que o motor gera passa nos validadores |
+| `unit/progressao_balanceamento` | três perfis simulados mês a mês num ano: iniciante, regular e disciplinado; patente máxima só no fim do ano; gastar mais nunca rende mais |
 | `unit/migracoes`, `unit/sw`, `unit/build`, `unit/seguranca`, `unit/privacidade` | migrações não destrutivas e idempotentes; service worker simulado (tudo-ou-nada, sem apagar caches, escopo); build reprova 14 tipos de problema; sem innerHTML/eval/localStorage/rede externa; nenhum backup no git |
-| `e2e/aceitacao` | os **15 critérios de aceitação** pela tela, incluindo fechar e reabrir o navegador, offline, exportar/importar e atualizar 1.0.0 → 1.0.1 |
+| `e2e/aceitacao` | os **15 critérios de aceitação** pela tela, incluindo fechar e reabrir o navegador, offline, exportar/importar e atualizar para uma versão seguinte |
+| `e2e/jornada` | **migração real 1.0.0 → atual** (o app 1.0.0 do histórico do git, com dados, atualizado pelo botão): dados intactos, temporada ativa e PF; pontos pela tela sem duplicar; "Fechar mês" e mês congelado; **virada de temporada** com o relógio do navegador; offline e preferências; backup com a Jornada e backup 1.0.0 |
 | `e2e/orcamento_regras` | despesa não planejada (Registrar mesmo assim / Voltar), excesso nunca bloqueia, 🟡, troca de mês, início no dia 5, orçamento passado com confirmação e histórico |
 | `e2e/backup_restauracao` | inválido, adulterado e versão nova recusados sem mudar nada; restauração com download antes; desfazer; **falha no meio = nada muda**; cópia local |
 | `e2e/atualizacao` | publicação inconsistente recusada; nunca atualiza sozinho; remover versões é manual; migração sintética de estrutura+dados com cópia antes e sem downgrade |
 | `e2e/convivencia` | com o **Salão.gestão real** na mesma origem: autocorreção do shell, bancos e caches isolados, os dois offline |
-| `e2e/seguranca_diagnostico`, `e2e/responsivo` | XSS e URL adulterada sem execução; CSP; Diagnóstico honesto e sem dados pessoais; 13 telas sem rolagem lateral de 320 a 1440 px |
+| `e2e/seguranca_diagnostico`, `e2e/responsivo` | XSS e URL adulterada sem execução; CSP; Diagnóstico honesto e sem dados pessoais; 18 telas (inclusive as 5 abas da Jornada) sem rolagem lateral de 320 a 1440 px |
 | `e2e/fluxos` | guardar/retirar numa meta (valor = soma das movimentações); receita prevista → recebida; filtros do histórico; troca de moeda só muda o símbolo |
 
 ---
@@ -311,10 +331,12 @@ Sem Playwright, os testes de navegador aparecem como **ignorados**, e não como 
 
 ---
 
-## 11. Convivência com o Salão.gestão (mesmo repositório)
+## 11. Convivência com o Salão.gestão (mesma origem)
 
-No GitHub Pages, os dois apps ficam na mesma origem: o Salão em `/salaoproject/` e o FINANCEIRO em
-`/salaoproject/financeiro.gestao/`.
+O FINANCEIRO nasceu dentro do repositório do Salão (em `/salaoproject/financeiro.gestao/`) e agora tem repositório
+próprio. Publicados no GitHub Pages do mesmo usuário, os dois continuam na **mesma origem** (`USUARIO.github.io`), por
+isso o isolamento abaixo continua valendo. Os testes de convivência rodam quando os arquivos do Salão estão disponíveis
+ao lado do app.
 
 - O FINANCEIRO usa banco, caches e chaves próprios e só mexe no que é dele. O service worker do FINANCEIRO só
   responde dentro da própria pasta.
@@ -322,11 +344,8 @@ No GitHub Pages, os dois apps ficam na mesma origem: o Salão em `/salaoproject/
   aparelho que já tem o Salão, a **primeira** abertura do FINANCEIRO cai nesse arquivo. O FINANCEIRO detecta a
   situação, abre mesmo assim, registra o próprio service worker e recarrega **uma vez**. Dali em diante abre
   normalmente, inclusive offline. Isso é testado com os arquivos reais do Salão (`tests/e2e/convivencia.test.js`).
-- **Recomendado a médio prazo:** publicar o FINANCEIRO num repositório próprio, por exemplo
-  `https://USUARIO.github.io/financeiro.gestao/`. A pasta é autocontida:
-  `git subtree split --prefix=financeiro.gestao -b financeiro` gera o histórico dela para um repositório novo; copie
-  também `.github/workflows/financeiro.yml`, ajustando `working-directory`. Como é uma origem/pasta nova, o app
-  instalado será outro: exporte um backup antes e importe-o no novo endereço.
+- Mudar de endereço (por exemplo, de `/salaoproject/financeiro.gestao/` para `/Gestorfinanceiro/`) cria outro app
+  instalado, com outro armazenamento: exporte um backup no endereço antigo e importe-o no novo.
 
 ---
 
@@ -340,3 +359,76 @@ No GitHub Pages, os dois apps ficam na mesma origem: o Salão em `/salaoproject/
 5. **Não** adicione `"id"` ao manifest nem mude `start_url`/`scope`: isso mudaria a identidade do app instalado.
 6. Nenhuma dependência externa, CDN ou chamada de rede para terceiros.
 7. Antes de qualquer mudança: auditar o estado atual, explicar o impacto, implementar, testar e documentar.
+
+---
+
+## 13. 🏆 Jornada Financeira (1.1.0)
+
+Sistema de progressão que transforma **bons hábitos financeiros** em Pontos Financeiros (PF), níveis, patentes e
+conquistas. Ele só **observa** os dados que você já registra: nunca grava em receitas, despesas, orçamentos ou metas, e
+nenhuma regra dá pontos por gastar.
+
+### Pipeline
+
+```
+evento financeiro confirmado (gravação no banco) → motor (js/progressao/motor.js)
+  → fecha os meses encerrados → verifica conquistas → concede PF → nível → patente
+  → registros novos no diário (eventosProgressao), numa transação única, cada um validado
+```
+
+- `js/progressao/`: lógica **pura** (sem DOM e sem banco): `eventos` (vocabulário extensível: RECEITA_REGISTRADA,
+  DESPESA_REGISTRADA, ORCAMENTO_CRIADO, META_CRIADA, META_ALCANCADA, RESERVA_AUMENTADA, MES_FECHADO,
+  MES_DENTRO_ORCAMENTO, ORCAMENTO_ULTRAPASSADO, ECONOMIA_ACUMULADA, SEQUENCIA_COMPLETADA, SEMANA_ACOMPANHADA,
+  BACKUP_EXPORTADO, PATENTE_ALCANCADA, TEMPORADA_INICIADA, TEMPORADA_CONCLUIDA), `fatos` (o que os dados dizem, com as
+  mesmas regras de orçamento do app), `conquistas`, `niveis`, `patentes`, `temporadas`, `streaks`, `titulos`, `motor`
+  e `ciclo` (abre, avalia e encerra temporadas).
+- `js/data/jornada.js`: lê tudo numa transação de leitura, roda o ciclo e grava o resultado. Avaliações acontecem uma
+  por vez; depois de cada gravação financeira há uma reavaliação agrupada (350 ms) e outra quando o app volta a ficar
+  visível. Uma falha da Jornada nunca impede o uso do app.
+- Interface: `js/ui/jornada.js` (tela e cartão do Início), `js/ui/celebracao.js`, `js/ui/som.js`, `css/jornada.css`.
+
+### Pontos
+
+| Origem | PF | Limite |
+|---|---|---|
+| Mês acompanhado (≥ 1 receita recebida, ≥ 6 despesas em ≥ 3 semanas) | +60 | 1× por mês fechado |
+| Orçamento mantido (≥ 3 limites, nenhuma categoria acima, total dentro do planejado) | +120 | 1× por mês fechado |
+| Semana acompanhada (≥ 1 lançamento da semana, registrado nela ou até 7 dias depois) | +10 | 1× por semana |
+| Meta alcançada (≥ R$ 200, ≥ 14 dias, ≥ 50% guardado depois de criar) | +200 | 1× por meta |
+| Conquistas (35 itens) | 25 a 2.500 | 1× por temporada, 1× na vida ou 1× por nível |
+| Orçamento ultrapassado | 0 | registrado no diário; nunca tira pontos |
+
+**Níveis:** PF para o nível *n* = 50·(n−1) + 25·(n−1)(n−2)/2 (nível 2 = 50, 5 = 350, 10 = 1.350). **Patentes:**
+I Iniciante (0) · II Aprendiz (300) · III Organizador (1.000) · IV Controlador (2.500) · V Estrategista (4.500) ·
+VI Arquiteto (7.000) · VII Mestre (10.500) · VIII Visionário (14.500). O balanceamento é testado com perfis simulados:
+um ano disciplinado chega à VIII só no fim da temporada; quem gasta mais nunca ganha mais.
+
+### Temporadas e fechamento de mês
+
+- Temporada = ano civil. Um mês é avaliado **uma única vez**: 5 dias depois de terminar (prazo para lançamentos
+  atrasados) ou na hora, em "Fechar mês". O resultado fica congelado no diário (`fechamento@AAAA-MM`).
+- A temporada termina em 31/12 e é encerrada quando dezembro fecha. O resultado vai para o **Hall da Jornada** e a
+  seguinte começa com 0 PF. Se o app ficar fechado por mais de um ano, as temporadas que faltam são encerradas em
+  sequência, cada uma com o próprio resultado.
+
+### Integridade (anti-farm e anti-duplicação)
+
+- Toda concessão tem uma **chave única** (`organizador@2026`, `mes_no_orcamento@2026-10`, `ritmo#2@2026`,
+  `semana@2026-11-16`, `meta_alcancada@meta-7`), protegida por índice único no banco: repetir uma ação, abrir duas
+  abas ou reavaliar nunca duplica pontos.
+- **Edição depois de conceder:** concessões são definitivas. Editar ou excluir um lançamento depois não retira nem
+  repete pontos; um mês fechado não muda mais; uma temporada encerrada não recebe mais nada.
+- Datas de sistema (`criadoEm`) valem onde a data digitada poderia ser manipulada (orçamento definido "antes do mês",
+  metas, semanas acompanhadas: lançar o ano inteiro de uma vez, com datas passadas ou futuras, não cria semanas nem
+  sequência). Um mês com R$ 0 de despesas porque nada foi registrado não conta como "dentro do orçamento".
+- O Diagnóstico confere: uma temporada ativa, resultados congelados iguais à soma do diário e nenhuma chave repetida.
+
+### Limitações conhecidas
+
+- Meses que terminaram **antes** da primeira abertura com a Jornada são avaliados com os dados que existiam naquele
+  momento. Lançamentos retroativos feitos depois disso nesses meses não pontuam (é o mesmo congelamento que evita
+  "farmar" meses passados).
+- Restaurar um backup da 1.0.0 (sem a Jornada) recalcula a Jornada a partir dos dados restaurados; nesse caso, meses
+  completados retroativamente passam a contar.
+- O "hoje" da Jornada é o relógio do aparelho. Um relógio adiantado de propósito pode fechar meses antes da hora
+  (e congelá-los); um relógio atrasado não concede nada.

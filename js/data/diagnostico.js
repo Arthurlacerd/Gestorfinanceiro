@@ -8,6 +8,7 @@ import { CACHE_ATUAL, URL_SW, RAIZ_APP, suportaSW, controladoPorEste, versoesEmC
 import { situacao as situacaoBackup } from "./backup.js";
 import { ler as lerConfig } from "./configuracoes.js";
 import { dataHoraBR } from "../nucleo/datas.js";
+import { somaPontos } from "../progressao/motor.js";
 
 const item = (id, rotulo, estado, detalhe = "") => ({ id, rotulo, estado, detalhe });
 const kb = (n) => (n >= 1048576 ? `${(n / 1048576).toFixed(1)} MB` : `${Math.max(1, Math.round(n / 1024))} KB`);
@@ -43,6 +44,19 @@ export async function executar() {
     return problemas.length
       ? item("integridade", "Integridade dos dados", "erro", `${problemas.length} problema(s): ${problemas.slice(0, 5).join(" | ")}${problemas.length > 5 ? " …" : ""}`)
       : item("integridade", "Integridade dos dados", "ok", "Todos os registros válidos e consistentes (valores em centavos, datas, categorias, metas)");
+  }));
+
+  itens.push(await checar("jornada", "Jornada Financeira", async () => {
+    const { temporadas, livro } = await transacao(["temporadas", "eventosProgressao"], "readonly", async (t) => ({ temporadas: await t.temporadas.todos(), livro: await t.eventosProgressao.todos() }));
+    if (!temporadas.length) return item("jornada", "Jornada Financeira", "aviso", "Ainda sem temporada: ela começa na próxima abertura do app.");
+    const ativas = temporadas.filter((t) => t.status === "ativa"), problemas = [];
+    if (ativas.length !== 1) problemas.push(`${ativas.length} temporadas ativas (deveria ser 1)`);
+    for (const t of temporadas) if (t.status === "concluida" && t.final && t.final.pontos !== somaPontos(livro, t.ano)) problemas.push(`temporada ${t.ano}: resultado congelado (${t.final.pontos} PF) diferente do diário (${somaPontos(livro, t.ano)} PF)`);
+    const repetidas = livro.length - new Set(livro.map((r) => r.chave)).size;
+    if (repetidas) problemas.push(`${repetidas} concessão(ões) repetida(s)`);
+    if (problemas.length) return item("jornada", "Jornada Financeira", "erro", problemas.join(" | "));
+    const a = ativas[0];
+    return item("jornada", "Jornada Financeira", "ok", `Temporada ${a.ano} ativa · ${somaPontos(livro, a.ano)} PF · ${livro.length} registros no diário · ${temporadas.length - 1} temporada(s) concluída(s) · sem pontos duplicados`);
   }));
 
   if (!("serviceWorker" in navigator)) itens.push(item("sw", "Service Worker", "indisponivel", "Este navegador não oferece service worker: o app funciona, mas não abre offline."));

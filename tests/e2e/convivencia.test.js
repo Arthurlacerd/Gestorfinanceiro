@@ -38,7 +38,7 @@ T("cada app com o seu banco e os seus caches: nada do Salão foi apagado ou alte
   for (const c of ["financeiro-gestao-v" + A.VERSAO, "salao-meta"]) assert.ok(cs.includes(c), `falta ${c}: ${cs}`);
   assert.ok(cs.some((c) => c.startsWith("salao-static-v")), `cache do Salão preservado: ${cs}`);
   const dbs = await A.bancos(page);
-  assert.ok(dbs.includes("financeiro_gestao@1") && dbs.includes("salao_gestao@1"), String(dbs));
+  assert.ok(dbs.includes(`financeiro_gestao@${A.BANCO}`) && dbs.includes("salao_gestao@1"), String(dbs));
   await page.evaluate(async () => { const D = await import("./js/data/despesas.js"), C = await import("./js/data/categorias.js"), N = await import("./js/nucleo/datas.js"); await D.criar({ descricao: "Teste convivência", valor: 1000, categoriaId: (await C.listar()).find((c) => c.nome === "Lazer").id, data: N.hojeISO(), tipo: "variavel", recorrente: false, observacao: "" }); });
 });
 
@@ -56,14 +56,14 @@ T("o Salão continua abrindo normalmente (online e offline) e o FINANCEIRO tamb�
   } finally { await ctx.setOffline(false); }
 });
 
-T("atualizar o FINANCEIRO (1.0.0 → 1.0.1) não apaga nem troca nada do Salão", async () => {
+T(`atualizar o FINANCEIRO (${A.VERSAO} → ${A.PROXIMA_VERSAO}) não apaga nem troca nada do Salão`, async () => {
   const antes = (await A.caches(page)).filter((c) => c.startsWith("salao"));
-  dApp2 = A.novaVersao(A.copiaDoApp(), "1.0.1", "Teste de convivência");
+  dApp2 = A.novaVersao(A.copiaDoApp(), A.PROXIMA_VERSAO, "Teste de convivência");
   srv.publicar(dApp2);
   await page.evaluate(async () => (await import("./js/data/atualizacao.js")).verificarAtualizacao());
   await page.waitForSelector('#faixa-atualizacao [data-acao="atualizar-app"]', { timeout: 30000 });
   await Promise.all([page.waitForEvent("load", { timeout: 30000 }), page.click('#faixa-atualizacao [data-acao="atualizar-app"]')]);
-  await page.waitForFunction(() => globalThis.FINANCEIRO_VERSAO && globalThis.FINANCEIRO_VERSAO.versao === "1.0.1" && document.documentElement.dataset.pronto === "1", null, { timeout: 30000 });
+  await page.waitForFunction((v) => globalThis.FINANCEIRO_VERSAO && globalThis.FINANCEIRO_VERSAO.versao === v && document.documentElement.dataset.pronto === "1", A.PROXIMA_VERSAO, { timeout: 30000 });
   assert.deepEqual((await A.caches(page)).filter((c) => c.startsWith("salao")), antes);
   await page.goto(srv.urlSalao); await esperarSalao(page);
   await ctx.close();

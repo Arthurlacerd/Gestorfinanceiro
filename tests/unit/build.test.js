@@ -31,7 +31,7 @@ const CASOS = [
   ["service worker apagando caches de outras versões/apps", false, (d) => editar(d, "sw.js", (t) => t + "\nself.addEventListener('activate', async () => { for (const k of await caches.keys()) await caches.delete(k); });\n"), /só pode apagar o cache da PRÓPRIA instalação|não deve percorrer os caches/],
   ["service worker assumindo sem pedido da página", false, (d) => editar(d, "sw.js", (t) => t.replace("self.addEventListener(\"activate\"", "self.skipWaiting();\nself.addEventListener(\"activate\"")), /skipWaiting fora do pedido/],
   ["migração destrutiva", false, (d) => editar(d, "js/data/migracoes.js", (t) => t.replace("estrutura(db) {", "estrutura(db) {\n      db.deleteObjectStore(\"x\");")), /destrutiva/],
-  ["banco em versao.js diferente das migrações", false, (d) => editar(d, "js/versao.js", (t) => t.replace('"banco": 1', '"banco": 2')), /banco=2/],
+  ["banco em versao.js diferente das migrações", false, (d) => editar(d, "js/versao.js", (t) => t.replace(/"banco": (\d+)/, (_, n) => `"banco": ${Number(n) + 1}`)), /banco=\d+, mas migracoes\.js/],
   ["versão fora do padrão MAJOR.MINOR.PATCH", false, (d) => editar(d, "js/versao.js", (t) => t.replace(/"versao": "[^"]+"/, '"versao": "1.0"')), /MAJOR\.MINOR\.PATCH/],
   ["script embutido no index.html", false, (d) => editar(d, "index.html", (t) => t.replace("</body>", "<script>alert(1)</script>\n</body>")), /script embutido/],
   ["CSP afrouxada", false, (d) => editar(d, "index.html", (t) => t.replace("script-src 'self'", "script-src 'self' 'unsafe-inline'")), /unsafe-inline/],

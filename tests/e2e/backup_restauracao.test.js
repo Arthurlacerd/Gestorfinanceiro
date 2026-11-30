@@ -30,6 +30,7 @@ beforeEach(async () => {
     const id = (await C.listar()).find((c) => c.nome === "Mercado").id;
     await D.criar({ descricao: "Compra atual", valor: 12345, categoriaId: id, data: N.hojeISO(), tipo: "variavel", recorrente: false, observacao: "" });
   });
+  await A.jornadaEstavel(page); // a Jornada já avaliou a compra (retrato estável antes de cada teste)
 });
 /** Todos os dados exportáveis, sem o histórico (que ganha linhas a cada operação). */
 const dadosSemHistorico = (p = page) => p.evaluate(async () => { const b = (await (await import("./js/data/backup.js")).gerarBackup()).backup; delete b.dados.historico; return JSON.stringify(b.dados); });
@@ -59,8 +60,8 @@ T("arquivo adulterado (R$ 1.500,00 trocado por R$ 15,00): checksum não confere,
   assert.deepEqual(await A.impressao(page), antes);
 });
 
-T("backup de uma versão mais nova do aplicativo (schema 2) é recusado com orientação para atualizar", async () => {
-  const obj = JSON.parse(textoOutro); obj.schema = 2;
+T("backup de uma versão mais nova do aplicativo (schema seguinte ao atual) é recusado com orientação para atualizar", async () => {
+  const obj = JSON.parse(textoOutro); obj.schema = A.SCHEMA + 1;
   assert.equal(await escolher(arquivo("futuro.financeirobackup", JSON.stringify(obj))), "falhou");
   assert.ok(sp(await A.textoDe(page, ".analise-backup")).includes("versão mais nova do aplicativo"));
 });

@@ -13,6 +13,8 @@ export const NAVEGACAO = [
   { rota: "orcamento", rotulo: "Orçamento", curto: "Orçamento", icone: "orcamento" },
   { rota: "metas", rotulo: "Metas", curto: "Metas", icone: "metas" },
   { rota: "relatorios", rotulo: "Relatórios", curto: "Relatórios", icone: "relatorios" },
+  // no celular a Jornada fica no topo (chip) e no Início, para não apertar a barra inferior
+  { rota: "jornada", rotulo: "Jornada", curto: "Jornada", icone: "trofeu", soLateral: true },
   { rota: "configuracoes", rotulo: "Configurações", curto: "Ajustes", icone: "configuracoes" },
 ];
 
@@ -34,14 +36,17 @@ export function montarShell() {
   raiz.removeAttribute("aria-busy");
   const nav = h("nav", { class: "navegacao", "aria-label": "Navegação principal" },
     h("div", { class: "navegacao-marca" }, marca()),
-    h("ul", { class: "navegacao-lista" }, NAVEGACAO.map((item) => h("li", null,
+    h("ul", { class: "navegacao-lista" }, NAVEGACAO.map((item) => h("li", { class: item.soLateral ? "nav-so-lateral" : null },
       h("a", { href: "#/" + item.rota, class: "nav-item", dataset: { rota: item.rota } },
         icone(item.icone, { tamanho: 22 }),
         h("span", { class: "nav-rotulo nav-rotulo-longo" }, item.rotulo),
-        h("span", { class: "nav-rotulo nav-rotulo-curto" }, item.curto))))),
+        h("span", { class: "nav-rotulo nav-rotulo-curto" }, item.curto),
+        item.rota === "jornada" ? h("span", { class: "nav-selo", id: "nav-selo-jornada", hidden: true }) : null)))),
     h("p", { class: "navegacao-rodape" }, "Dados somente neste dispositivo"));
   const topo = h("header", { class: "topo" }, marca(),
-    h("span", { class: "chip-offline", id: "chip-offline", hidden: navigator.onLine, title: "Sem internet: o app e os seus dados continuam funcionando" }, icone("semRede", { tamanho: 16 }), "Offline"));
+    h("div", { class: "topo-chips" },
+      h("span", { class: "chip-offline", id: "chip-offline", hidden: navigator.onLine, title: "Sem internet: o app e os seus dados continuam funcionando" }, icone("semRede", { tamanho: 16 }), h("span", { class: "chip-offline-texto" }, "Offline")),
+      h("a", { href: "#/jornada", class: "chip-jornada", id: "chip-jornada", hidden: true, dataset: { acao: "chip-jornada" } }, icone("trofeu", { tamanho: 16 }), h("span", { class: "chip-jornada-texto" }))));
   const faixa = h("div", { class: "faixa-atualizacao", id: "faixa-atualizacao", hidden: true, role: "status" });
   const conteudo = h("main", { id: "conteudo", class: "conteudo", tabindex: "-1" });
   raiz.append(nav, h("div", { class: "area" }, topo, faixa, conteudo));
@@ -57,9 +62,22 @@ function atualizarRede() { const c = $("#chip-offline"); if (c) c.hidden = navig
 
 export function marcarAtivo(rota) {
   const base = rota === "historico" ? "relatorios" : rota.split("/")[0]; // o Histórico é aberto a partir de Relatórios
-  for (const a of document.querySelectorAll(".nav-item")) {
-    if (a.dataset.rota === base) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current");
+  for (const a of document.querySelectorAll(".nav-item, .chip-jornada")) {
+    const r = a.dataset.rota || (a.classList.contains("chip-jornada") ? "jornada" : "");
+    if (r === base) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current");
   }
+}
+
+/** Atualiza os indicadores da Jornada na moldura (chip do topo no celular, selo da barra lateral). */
+export function atualizarIndicadores(estado) {
+  const chip = $("#chip-jornada"), selo = $("#nav-selo-jornada");
+  const resumo = `${estado.pontos.toLocaleString("pt-BR")} PF`;
+  if (chip) {
+    chip.querySelector(".chip-jornada-texto").textContent = resumo;
+    chip.setAttribute("aria-label", `Jornada Financeira: patente ${estado.patente.atual.sigla}, ${estado.patente.atual.nome}, ${resumo}`);
+    chip.hidden = false;
+  }
+  if (selo) { selo.textContent = estado.patente.atual.sigla; selo.title = `Patente ${estado.patente.atual.sigla} · ${estado.patente.atual.nome} · ${resumo}`; selo.hidden = false; }
 }
 
 function desenharFaixa(estado) {

@@ -14,7 +14,7 @@ const T = (nome, fn) => test(nome, { skip: A.semNavegador }, fn);
 let d1, d2, srv, nav, ctx, page;
 before(async () => {
   if (A.semNavegador) return;
-  d1 = A.copiaDoApp(); d2 = A.novaVersao(A.copiaDoApp(), "1.0.1", "Versão de teste");
+  d1 = A.copiaDoApp(); d2 = A.novaVersao(A.copiaDoApp(), A.PROXIMA_VERSAO, "Versão de teste");
   srv = await A.servidor({ app: d1 }); nav = await A.navegador(); ctx = await nav.newContext(); page = await ctx.newPage();
   await A.abrirApp(page, srv.url);
   await A.semearDemo(page);
@@ -26,19 +26,19 @@ const verificar = () => page.evaluate(async () => { try { return await (await im
 
 T("publicação inconsistente (um arquivo da versão anterior) é recusada inteira; a versão atual segue funcionando", async () => {
   srv.publicar(d2);
-  // a CDN ainda entrega um arquivo com conteúdo diferente do que o build da 1.0.1 registrou
+  // a CDN ainda entrega um arquivo com conteúdo diferente do que o build da versão nova registrou
   srv.sobrepor("js/ui/dashboard.js", Buffer.concat([readFileSync(path.join(d1, "js/ui/dashboard.js")), Buffer.from("\n// conteúdo de outra publicação\n")]));
   await verificar();
-  const erro = await A.esperarAte(page, async () => { const r = await (await import("./js/data/atualizacao.js")).ultimoErroInstalacao(); return r && r.versao === "1.0.1" ? r : null; });
-  assert.match(erro.erro, /dashboard\.js não confere com a versão 1\.0\.1/);
+  const erro = await A.esperarAte(page, async (v) => { const r = await (await import("./js/data/atualizacao.js")).ultimoErroInstalacao(); return r && r.versao === v ? r : null; }, A.PROXIMA_VERSAO);
+  assert.match(erro.erro, new RegExp(`dashboard\\.js não confere com a versão ${A.escRe(A.PROXIMA_VERSAO)}`));
   assert.equal(await page.locator("#faixa-atualizacao").isVisible(), false, "nenhuma versão aguardando");
   const cs = await A.caches(page);
-  assert.ok(!cs.includes("financeiro-gestao-v1.0.1"), `nada da versão recusada ficou gravado: ${cs}`);
+  assert.ok(!cs.includes(`financeiro-gestao-v${A.PROXIMA_VERSAO}`), `nada da versão recusada ficou gravado: ${cs}`);
   await page.reload(); await A.esperarTela(page, "inicio");
-  assert.equal(await versaoNaPagina(), "1.0.0");
+  assert.equal(await versaoNaPagina(), A.VERSAO);
   await A.irPara(page, "#/configuracoes/diagnostico", "configuracoes/diagnostico");
   assert.equal(await page.locator('[data-diag="atualizacao"]').getAttribute("data-estado"), "aviso");
-  assert.match(await A.textoDe(page, '[data-diag="atualizacao"]'), /tentativa de instalar a versão 1\.0\.1 falhou/);
+  assert.match(await A.textoDe(page, '[data-diag="atualizacao"]'), new RegExp(`tentativa de instalar a versão ${A.escRe(A.PROXIMA_VERSAO)} falhou`));
 });
 
 T("corrigida a publicação, a versão nova instala e fica AGUARDANDO: recarregar não troca de versão sozinho", async () => {
@@ -47,15 +47,15 @@ T("corrigida a publicação, a versão nova instala e fica AGUARDANDO: recarrega
   await page.waitForSelector('#faixa-atualizacao [data-acao="atualizar-app"]', { timeout: 30000 });
   for (let i = 0; i < 2; i++) {
     await page.reload(); await A.esperarTela(page, "configuracoes/diagnostico");
-    assert.equal(await versaoNaPagina(), "1.0.0", "continua na versão em uso até o usuário pedir");
+    assert.equal(await versaoNaPagina(), A.VERSAO, "continua na versão em uso até o usuário pedir");
     await page.waitForSelector('#faixa-atualizacao [data-acao="atualizar-app"]', { timeout: 30000 });
   }
   const antes = await A.impressao(page);
   await Promise.all([page.waitForEvent("load", { timeout: 30000 }), page.click('#faixa-atualizacao [data-acao="atualizar-app"]')]);
-  await page.waitForFunction(() => globalThis.FINANCEIRO_VERSAO && globalThis.FINANCEIRO_VERSAO.versao === "1.0.1" && document.documentElement.dataset.pronto === "1", null, { timeout: 30000 });
+  await page.waitForFunction((v) => globalThis.FINANCEIRO_VERSAO && globalThis.FINANCEIRO_VERSAO.versao === v && document.documentElement.dataset.pronto === "1", A.PROXIMA_VERSAO, { timeout: 30000 });
   assert.deepEqual(await A.impressao(page), antes);
   const versoes = await page.evaluate(async () => (await (await import("./js/data/configuracoes.js")).lerInterna("versoesUsadas")).map((v) => v.versao));
-  assert.deepEqual(versoes, ["1.0.0", "1.0.1"]);
+  assert.deepEqual(versoes, [A.VERSAO, A.PROXIMA_VERSAO]);
 });
 
 T("remover versões antigas é manual e só remove caches deste app (mantém a atual e a anterior)", async () => {
@@ -63,7 +63,7 @@ T("remover versões antigas é manual e só remove caches deste app (mantém a a
   const removidas = await page.evaluate(async () => (await import("./js/data/atualizacao.js")).removerVersoesAntigas());
   assert.deepEqual(removidas, ["0.9.0"]);
   const cs = await A.caches(page);
-  assert.ok(cs.includes("financeiro-gestao-v1.0.1") && cs.includes("financeiro-gestao-v1.0.0") && cs.includes("salao-static-v11.4.0"), String(cs));
+  assert.ok(cs.includes(`financeiro-gestao-v${A.PROXIMA_VERSAO}`) && cs.includes(`financeiro-gestao-v${A.VERSAO}`) && cs.includes("salao-static-v11.4.0"), String(cs));
 });
 
 T("migração de estrutura + migração de dados (sintéticas): cópia antes, dados preservados e transformados, sem downgrade", async () => {
@@ -77,8 +77,8 @@ T("migração de estrutura + migração de dados (sintéticas): cópia antes, da
     await Db.transacaoEm(db, ["despesas"], "readwrite", (t) => t.despesas.adicionar({ descricao: "Cinema", valor: 4200, categoriaId: cat.id, data: "2026-11-10", tipo: "variavel", recorrente: false, observacao: "", orcamentoRelacionado: null, criadoEm: agora, atualizadoEm: agora }));
     db.close();
     const lista = [...M.MIGRACOES,
-      { versao: 2, descricao: "teste: índice novo", estrutura(_db, tx) { tx.objectStore("despesas").createIndex("valor", "valor"); }, backup: (d) => d },
-      { versao: 3, descricao: "teste: preencher observação", async dados(t) { for (const d of await t.despesas.todos()) await t.despesas.salvar({ ...d, observacao: d.observacao || "migrado" }); return "observações preenchidas"; }, backup: (d) => d }];
+      { versao: 3, descricao: "teste: índice novo", estrutura(_db, tx) { tx.objectStore("despesas").createIndex("valor", "valor"); }, backup: (d) => d },
+      { versao: 4, descricao: "teste: preencher observação", async dados(t) { for (const d of await t.despesas.todos()) await t.despesas.salvar({ ...d, observacao: d.observacao || "migrado" }); return "observações preenchidas"; }, backup: (d) => d }];
     db = await Db.abrirBanco(nome, lista);
     const feitas = await Db.executarMigracoesEm(db, lista);
     const out = await Db.transacaoEm(db, ["despesas", "copias", "historico", "configuracoes"], "readonly", async (t) => ({
@@ -94,12 +94,12 @@ T("migração de estrutura + migração de dados (sintéticas): cópia antes, da
     await new Promise((ok) => { const r = indexedDB.deleteDatabase(nome); r.onsuccess = r.onerror = r.onblocked = ok; }); // limpeza do banco DE TESTE
     return { ...out, feitas, downgrade };
   });
-  assert.equal(r.versaoNativa, 2);
+  assert.equal(r.versaoNativa, 3);
   assert.ok(r.indices.includes("valor"), "índice criado pela migração de estrutura");
   assert.deepEqual(r.despesas, [["Cinema", 4200, "migrado"]], "dado preservado (valor intacto) e transformado pela migração de dados");
   assert.deepEqual(r.copias, [["antes_migracao", 1], ["antes_migracao", 1]], "cópia antes da estrutura e antes dos dados, com a despesa dentro");
-  assert.deepEqual(r.feitas, [2, 3]);
-  assert.deepEqual(r.migracoes, ["Migração 1: ", "Migração 2: ", "Migração 3: "]);
-  assert.equal(r.schema, 3);
+  assert.deepEqual(r.feitas, [3, 4]);
+  assert.deepEqual(r.migracoes, ["Migração 1: ", "Migração 2: ", "Migração 3: ", "Migração 4: "]);
+  assert.equal(r.schema, 4);
   assert.equal(r.downgrade, "VERSAO_BANCO", "uma versão antiga do app não abre (nem altera) um banco mais novo");
 });

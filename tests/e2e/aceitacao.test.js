@@ -45,7 +45,7 @@ T("1. abre o aplicativo (service worker deste app controla a página)", async ()
   await A.abrirApp(page, srv.url);
   assert.equal(await page.title(), "FINANCEIRO.GESTÃO");
   assert.ok(await page.locator(".hero").isVisible());
-  assert.deepEqual(await A.bancos(page), ["financeiro_gestao@1"]);
+  assert.deepEqual(await A.bancos(page), [`financeiro_gestao@${A.BANCO}`]);
 });
 
 T("2. cria uma categoria pela tela", async () => {
@@ -177,9 +177,9 @@ T("13. exporta o backup (.financeirobackup) com checksum que confere", async () 
   arquivoBackup = await dl.path();
   const texto = readFileSync(arquivoBackup, "utf8");
   const obj = (backupExportado = JSON.parse(texto));
-  assert.equal(obj.formato, "financeiro.gestao/backup"); assert.equal(obj.versaoApp, A.VERSAO); assert.equal(obj.schema, 1); assert.equal(obj.unidadeValores, "centavos");
+  assert.equal(obj.formato, "financeiro.gestao/backup"); assert.equal(obj.versaoApp, A.VERSAO); assert.equal(obj.schema, A.SCHEMA); assert.equal(obj.unidadeValores, "centavos");
   assert.equal(createHash("sha256").update(canonico(obj.dados)).digest("hex"), obj.integridade.checksum, "checksum recalculado no Node confere");
-  const v = await validarTextoBackup(texto, { schemaAtual: 1, migracoes: MIGRACOES });
+  const v = await validarTextoBackup(texto, { schemaAtual: A.SCHEMA, migracoes: MIGRACOES });
   assert.equal(v.ok, true, v.erros.join(" | "));
   assert.equal(obj.dados.despesas[0].valor, 30000);
   assert.ok(!texto.includes("schemaVersao") && !texto.includes("historicoMigracoes"), "chaves internas do aparelho não vão no backup");
@@ -215,24 +215,24 @@ T("14. importa o backup num aparelho novo (perfil vazio) pela tela, com a confir
   } finally { await outro.browser().close(); }
 });
 
-T("15. atualiza o código (1.0.0 → 1.0.1) sem perder dados, com cópia antes e sem apagar a versão anterior", async () => {
+T(`15. atualiza o código (${A.VERSAO} → ${A.PROXIMA_VERSAO}) sem perder dados, com cópia antes e sem apagar a versão anterior`, async () => {
   impressaoAntes = await A.impressao(page); // retrato dos dados logo antes de publicar a versão nova
-  dirV2 = A.novaVersao(A.copiaDoApp(), "1.0.1", "Versão de teste da atualização");
+  dirV2 = A.novaVersao(A.copiaDoApp(), A.PROXIMA_VERSAO, "Versão de teste da atualização");
   srv.publicar(dirV2);
   await page.goto(srv.url + "#/inicio");
   await A.esperarTela(page, "inicio");
   await page.evaluate(async () => (await import("./js/data/atualizacao.js")).verificarAtualizacao());
   const bt = page.locator('#faixa-atualizacao [data-acao="atualizar-app"]');
   await bt.waitFor({ timeout: 30000 });
-  assert.match(sp(await A.textoDe(page, "#faixa-atualizacao")), /Nova versão 1\.0\.1 disponível/);
-  assert.equal(await page.evaluate(() => globalThis.FINANCEIRO_VERSAO.versao), "1.0.0", "nunca atualiza sozinho");
+  assert.match(sp(await A.textoDe(page, "#faixa-atualizacao")), new RegExp(`Nova versão ${A.escRe(A.PROXIMA_VERSAO)} disponível`));
+  assert.equal(await page.evaluate(() => globalThis.FINANCEIRO_VERSAO.versao), A.VERSAO, "nunca atualiza sozinho");
   await Promise.all([page.waitForEvent("load", { timeout: 30000 }), bt.click()]);
-  await page.waitForFunction(() => globalThis.FINANCEIRO_VERSAO && globalThis.FINANCEIRO_VERSAO.versao === "1.0.1" && document.documentElement.dataset.pronto === "1", null, { timeout: 30000 });
+  await page.waitForFunction((v) => globalThis.FINANCEIRO_VERSAO && globalThis.FINANCEIRO_VERSAO.versao === v && document.documentElement.dataset.pronto === "1", A.PROXIMA_VERSAO, { timeout: 30000 });
   await A.esperarTela(page, "inicio");
   assert.deepEqual(await A.impressao(page), impressaoAntes, "todos os dados preservados");
   const copias = await page.evaluate(async () => (await (await import("./js/data/backup.js")).listarCopias()).map((c) => [c.motivo, c.versaoApp]));
-  assert.deepEqual(copias, [["antes_atualizacao", "1.0.0"]]);
+  assert.deepEqual(copias, [["antes_atualizacao", A.VERSAO]]);
   const cs = await A.caches(page);
-  assert.ok(cs.includes("financeiro-gestao-v1.0.0") && cs.includes("financeiro-gestao-v1.0.1"), `versão anterior mantida: ${cs}`);
+  assert.ok(cs.includes(`financeiro-gestao-v${A.VERSAO}`) && cs.includes(`financeiro-gestao-v${A.PROXIMA_VERSAO}`), `versão anterior mantida: ${cs}`);
   assert.equal(sp(await A.textoDe(page, '[data-campo="saldo-atual"]')), "R$ 1.700,00");
 });

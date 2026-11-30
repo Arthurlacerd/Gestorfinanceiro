@@ -1,7 +1,8 @@
 // Inicialização do FINANCEIRO.GESTÃO (carregada por app.js depois de garantir js/versao.js).
 //
 // Ordem: versão → moldura → banco (abre e aplica migrações de estrutura, com cópia antes) → migrações de dados (com
-// cópia antes) → configurações → service worker → telas. Qualquer falha mostra uma tela clara e NÃO altera dados.
+// cópia antes) → configurações → telas → Jornada (avaliação e gatilhos) → service worker. Qualquer falha mostra uma
+// tela clara e NÃO altera dados; uma falha da Jornada nunca impede o uso do app.
 //
 // Shell de outro aplicativo: neste mesmo endereço (GitHub Pages) pode existir o Salão.gestão, cujo service worker
 // responde qualquer navegação dentro de /salaoproject/ com o index.html DELE. Como os caminhos são relativos, essa
@@ -14,8 +15,10 @@ import * as Rota from "./router.js";
 import * as Atu from "./data/atualizacao.js";
 import * as Db from "./data/database.js";
 import { registrarTelas } from "./telas.js";
+import * as Jornada from "./data/jornada.js";
+import { iniciarCelebracoes } from "./ui/celebracao.js";
 
-const ESTILOS = ["css/style.css", "css/componentes.css", "css/dashboard.css"];
+const ESTILOS = ["css/style.css", "css/componentes.css", "css/dashboard.css", "css/jornada.css"];
 const shellProprio = () => !!document.querySelector('meta[name="aplicativo"][content="financeiro.gestao"]');
 
 function garantirShell() {
@@ -68,7 +71,10 @@ async function iniciar() {
   try { if (navigator.storage && navigator.storage.persist) await navigator.storage.persist(); } catch (_) { /* opcional */ }
 
   registrarTelas(Rota.registrar);
+  iniciarCelebracoes(); // avisos da Jornada (antes da primeira avaliação, para não perder nenhum)
+  Jornada.iniciarGatilhos();
   await Rota.iniciar(conteudo);
+  Jornada.avaliar().catch((e) => console.warn("Jornada: avaliação inicial não concluída", e)); // nunca bloqueia o app
 
   const reg = await Atu.registrar();
   if (!proprio) corrigirShellAlheio(reg);
